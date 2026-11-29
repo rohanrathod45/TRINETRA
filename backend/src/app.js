@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import healthRoutes from './routes/health.routes.js';
+import authRoutes from './routes/auth.routes.js';
 
 const app = express();
 
@@ -22,6 +23,7 @@ app.use(express.urlencoded({ extended: true }));
 
 // API Routes
 app.use('/health', healthRoutes);
+app.use('/api/v1/auth', authRoutes);
 
 // 404 Handler for unmatched routes
 app.use((req, res) => {
