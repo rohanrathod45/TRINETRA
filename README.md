@@ -1,0 +1,129 @@
+# TRINETRA – Unified AI Fusion for Predictive Cyber Threat Intelligence
+
+TRINETRA is a Final Year Engineering academic prototype that combines Cyber Threat Intelligence (CTI), Open Source Intelligence (OSINT), Indicator of Compromise (IOC) extraction, machine learning anomaly detection, threat correlation, and explainable risk scoring in one unified platform.
+
+> **Ethical & Academic Prototype Scope:**  
+> - **Mode A (External Website Intelligence):** Uses only passive, publicly available, and authorized intelligence sources. No active scanning, probing, or exploitation is performed against external websites.  
+> - **Mode B (Own Demo Website Analysis):** Uses controlled telemetry and sample data strictly against an authorized demo target owned by the project team.
+
+---
+
+## Technology Stack
+
+- **Frontend *(Planned – Module 5)*:** React, Vite, Tailwind CSS, React Router, Axios, Recharts, React Flow / Cytoscape
+- **Backend *(Active)*:** Node.js (ES Modules), Express.js, Mongoose, Helmet, CORS, dotenv *(JWT + bcrypt in Module 3)*
+- **Database *(Active)*:** MongoDB Atlas (`trinetra` database)
+- **AI / ML Service *(Planned – Modules 9–11)*:** Python, FastAPI, Pydantic, Scikit-learn, Pandas, NumPy, spaCy
+- **Deployment Targets:** Vercel (Frontend), Cloud Node/Python Hosting, MongoDB Atlas, GitHub
+
+---
+
+## Current Project Structure
+
+```text
+TRINETRA/
+├── README.md
+└── backend/
+    ├── .env.example
+    ├── .gitignore
+    ├── package.json
+    ├── package-lock.json
+    └── src/
+        ├── app.js
+        ├── server.js
+        ├── config/
+        │   └── db.js
+        ├── models/
+        │   ├── Alert.model.js
+        │   ├── AuditRecord.model.js
+        │   ├── Campaign.model.js
+        │   ├── Indicator.model.js
+        │   ├── IntelligenceEvent.model.js
+        │   ├── NetworkEvent.model.js
+        │   ├── Prediction.model.js
+        │   ├── Threat.model.js
+        │   ├── ThreatActor.model.js
+        │   ├── User.model.js
+        │   └── index.js
+        └── routes/
+            └── health.routes.js
+```
+
+---
+
+## Development Progress Tracker
+
+| Module | Name | Status | Summary |
+| :--- | :--- | :--- | :--- |
+| **Module 1** | Backend Initialization | **Completed** | Express ES Module server, middleware (`helmet`, `cors`, `dotenv`), `/health` route |
+| **Module 2** | MongoDB Atlas Integration | **Completed** | Mongoose Atlas connection (`trinetra` DB), `/health` DB state, 10 schemas verified |
+| **Module 3** | Authentication & Authorization | Pending | User registration/login, `bcrypt`, `JWT` middleware, RBAC |
+| **Module 4** | Backend Core API Architecture | Pending | Standardized responses, validators, controllers, routes |
+| **Module 5** | Frontend Initialization & UI | Pending | React + Vite + Tailwind CSS dashboard & auth pages |
+| **Module 6** | Dashboard & Core Data Integration | Pending | Live KPI cards, charts, recent analysis feeds |
+| **Module 7** | Threat Intelligence Data Integration | Pending | Incremental public connectors (MITRE, NVD, CISA KEV, URLhaus...) |
+| **Module 8** | IOC Extraction & Normalization | Pending | IPv4, Domain, URL, MD5, SHA-1, SHA-256, CVE extraction |
+| **Module 9** | AI/NLP Intelligence Processing | Pending | Python FastAPI service & advisory entity extraction |
+| **Module 10** | AI-Based Network Anomaly Detection | Pending | Isolation Forest on research datasets / demo telemetry |
+| **Module 11** | Threat Classification | Pending | Supervised classifier + evaluation metrics |
+| **Module 12** | Threat Correlation Engine | Pending | Entity, temporal, behavioral, multi-source correlation |
+| **Module 13** | AI Fusion, Risk Scoring & Prediction | Pending | Explainable `0–100` risk score, confidence, stored predictions |
+| **Module 14** | Threat Graph, Alerts & Reports | Pending | Interactive relationship graph, alerts workflow, reports |
+| **Module 15** | Evidence Layer, Testing & Deployment | Pending | Tamper-evident audit hashes, E2E testing, cloud deployment |
+
+---
+
+## MongoDB Collections (`trinetra` Database)
+
+1. `users` — Analyst/Admin accounts and roles
+2. `threats` — Normalized threat intelligence entries
+3. `indicators` — Deduplicated IOCs (`ipv4`, `domain`, `url`, `md5`, `sha1`, `sha256`, `cve`)
+4. `intelligenceevents` — Mode A/B scans and feed ingestion logs
+5. `networkevents` — Dataset/demo telemetry features for AI anomaly detection
+6. `threatactors` — Adversary profiles and MITRE ATT&CK references
+7. `campaigns` — Coordinated threat campaigns linking actors and IOCs
+8. `alerts` — Risk-threshold security alerts and investigation status
+9. `predictions` — AI Fusion risk scores, confidence values, and explanations
+10. `auditrecords` — Tamper-evident hash-chain metadata for Module 15
+
+---
+
+## Getting Started (Backend)
+
+### 1. Install Dependencies
+```powershell
+cd backend
+npm install
+```
+
+### 2. Configure Environment Variables
+Copy `.env.example` to `.env` inside `backend/` and fill in your local values (never commit `.env`):
+```powershell
+Copy-Item .env.example .env
+```
+Required variables in `backend/.env`:
+```env
+PORT=5000
+NODE_ENV=development
+CLIENT_URL=http://localhost:5173
+MONGO_URI=mongodb+srv://<username>:<password>@<cluster-url>/trinetra?retryWrites=true&w=majority
+```
+
+### 3. Run the Backend Server
+```powershell
+# Development mode (auto-reloads with nodemon)
+npm run dev
+
+# Standard start
+npm start
+```
+
+### 4. Verify Health Endpoint
+Visit `http://localhost:5000/health` in your browser. Expected response:
+```json
+{
+  "success": true,
+  "message": "TRINETRA Backend is running",
+  "database": "connected"
+}
+```
