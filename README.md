@@ -11,7 +11,7 @@ TRINETRA is a Final Year Engineering academic prototype that combines Cyber Thre
 ## Technology Stack
 
 - **Frontend *(Active)*:** React, Vite, Tailwind CSS, React Router, Axios, Recharts, Lucide React *(React Flow / Cytoscape in Module 14)*
-- **Backend *(Active)*:** Node.js (ES Modules), Express.js, Mongoose, JWT (`jsonwebtoken`), `bcrypt`, `express-rate-limit`, Helmet, CORS, dotenv
+- **Backend *(Active)*:** Node.js (ES Modules), Express.js, Mongoose, JWT (`jsonwebtoken`), `bcrypt`, `axios`, `express-rate-limit`, Helmet, CORS, dotenv
 - **Database *(Active)*:** MongoDB Atlas (`trinetra` database)
 - **AI / ML Service *(Planned – Modules 9–11)*:** Python, FastAPI, Pydantic, Scikit-learn, Pandas, NumPy, spaCy
 - **Deployment Targets:** Vercel (Frontend), Cloud Node/Python Hosting, MongoDB Atlas, GitHub
@@ -38,6 +38,7 @@ TRINETRA/
 │       │   ├── auth.controller.js
 │       │   ├── dashboard.controller.js
 │       │   ├── indicator.controller.js
+│       │   ├── intel.controller.js
 │       │   ├── report.controller.js
 │       │   └── threat.controller.js
 │       ├── middleware/
@@ -63,13 +64,24 @@ TRINETRA/
 │       │   ├── dashboard.routes.js
 │       │   ├── health.routes.js
 │       │   ├── indicator.routes.js
+│       │   ├── intel.routes.js
 │       │   ├── report.routes.js
 │       │   └── threat.routes.js
 │       ├── services/
+│       │   ├── connectors/
+│       │   │   ├── certAdvisory.connector.js
+│       │   │   ├── cisaKev.connector.js
+│       │   │   ├── feodoTracker.connector.js
+│       │   │   ├── httpClient.js
+│       │   │   ├── malwareBazaar.connector.js
+│       │   │   ├── mitreAttack.connector.js
+│       │   │   ├── nvd.connector.js
+│       │   │   └── urlhaus.connector.js
 │       │   ├── alert.service.js
 │       │   ├── auth.service.js
 │       │   ├── dashboard.service.js
 │       │   ├── indicator.service.js
+│       │   ├── intelSync.service.js
 │       │   ├── report.service.js
 │       │   └── threat.service.js
 │       └── utils/
@@ -135,7 +147,7 @@ TRINETRA/
 | **Module 4** | Backend Core API Architecture | **Completed** | Uniform responses, validation, centralized errors, rate limits, core CRUD/report APIs |
 | **Module 5** | Frontend Initialization & UI | **Completed** | React + Vite + Tailwind CSS workspace, Axios JWT auth, 13 routed pages |
 | **Module 6** | Dashboard & Core Data Integration | **Completed** | Recharts risk distribution & 7d/14d trends, analysis activity, demo-sample toggle, pagination |
-| **Module 7** | Threat Intelligence Data Integration | Pending | Incremental public connectors (MITRE, NVD, CISA KEV, URLhaus...) |
+| **Module 7** | Threat Intelligence Data Integration | **Completed** | 7 incremental connectors (CISA KEV, NVD, MITRE ATT&CK, Feodo, CERT, URLhaus, MalwareBazaar) |
 | **Module 8** | IOC Extraction & Normalization | Pending | IPv4, Domain, URL, MD5, SHA-1, SHA-256, CVE extraction |
 | **Module 9** | AI/NLP Intelligence Processing | Pending | Python FastAPI service & advisory entity extraction |
 | **Module 10** | AI-Based Network Anomaly Detection | Pending | Isolation Forest on research datasets / demo telemetry |
@@ -183,6 +195,9 @@ CLIENT_URL=http://localhost:5173
 MONGO_URI=mongodb+srv://<username>:<password>@<cluster-url>/trinetra?retryWrites=true&w=majority
 JWT_SECRET=<your_long_random_secret_key>
 JWT_EXPIRES_IN=1d
+# Optional Public TI Keys (Module 7)
+NVD_API_KEY=
+ABUSECH_AUTH_KEY=
 ```
 
 ### 3. Run the Backend Server
@@ -214,6 +229,7 @@ npm start
 - `GET /api/v1/indicators`, `GET /api/v1/indicators/:id`, `POST /api/v1/indicators` *(IOC deduplication/upsert)*
 - `GET /api/v1/alerts`, `GET /api/v1/alerts/:id`, `POST /api/v1/alerts`, `PATCH /api/v1/alerts/:id/status`
 - `GET /api/v1/reports/overview`, `GET /api/v1/reports/target/:target`
+- `GET /api/v1/intel/sources` & `POST /api/v1/intel/sync/:source` — List & sync public threat feeds (`cisa-kev`, `nvd`, `mitre-attack`, `feodo-tracker`, `cert-advisories`, `urlhaus`, `malware-bazaar`) *(Protected)*
 
 ---
 

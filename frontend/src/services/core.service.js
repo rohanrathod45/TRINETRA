@@ -44,3 +44,15 @@ export const fetchOverviewReport = async () => {
   const response = await api.get('/api/v1/reports/overview');
   return response.data.data.report;
 };
+
+export const fetchIntelSources = async () => {
+  const response = await api.get('/api/v1/intel/sources');
+  return response.data.data.sources;
+};
+
+export const syncIntelSource = async (sourceId, limit = 15) => {
+  const response = await api.post(`/api/v1/intel/sync/${sourceId}`, null, {
+    params: { limit },
+  });
+  return response.data.data;
+};
