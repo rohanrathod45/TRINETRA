@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, Search, SearchCode } from 'lucide-react';
+import PaginationBar from '../components/common/PaginationBar.jsx';
 import { EmptyState, ErrorState, LoadingState, SeverityBadge } from '../components/common/StatusStates.jsx';
 import { extractApiError } from '../services/api.js';
 import { fetchIndicators } from '../services/core.service.js';
 
 const IocExplorerPage = () => {
   const [indicators, setIndicators] = useState([]);
+  const [pagination, setPagination] = useState(null);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [type, setType] = useState('');
@@ -15,17 +18,18 @@ const IocExplorerPage = () => {
     setLoading(true);
     setError('');
     try {
-      const params = { limit: 25 };
+      const params = { page, limit: 10 };
       if (type) params.type = type;
       if (search.trim()) params.search = search.trim();
       const res = await fetchIndicators(params);
       setIndicators(res.data || []);
+      setPagination(res.meta?.pagination || null);
     } catch (err) {
       setError(extractApiError(err, 'Unable to load IOCs.'));
     } finally {
       setLoading(false);
     }
-  }, [type, search]);
+  }, [page, type, search]);
 
   useEffect(() => {
     loadIndicators();
@@ -58,7 +62,10 @@ const IocExplorerPage = () => {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setPage(1);
+              setSearch(e.target.value);
+            }}
             placeholder="Search IP, domain, hash, or CVE..."
             className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
           />
@@ -66,7 +73,10 @@ const IocExplorerPage = () => {
 
         <select
           value={type}
-          onChange={(e) => setType(e.target.value)}
+          onChange={(e) => {
+            setPage(1);
+            setType(e.target.value);
+          }}
           className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
         >
           <option value="">All IOC Types</option>
@@ -91,32 +101,43 @@ const IocExplorerPage = () => {
           description="Normalized indicators extracted from threat feeds and scan inputs will appear here (Module 8)."
         />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 bg-slate-950/70 text-[11px] uppercase tracking-wider text-slate-400">
-              <tr>
-                <th className="px-4 py-3">Indicator Value</th>
-                <th className="px-4 py-3">Type</th>
-                <th className="px-4 py-3">Severity</th>
-                <th className="px-4 py-3">Confidence</th>
-                <th className="px-4 py-3">Sources</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/80">
-              {indicators.map((ioc) => (
-                <tr key={ioc._id} className="hover:bg-slate-800/30">
-                  <td className="px-4 py-3 font-mono text-cyan-300">{ioc.normalizedValue}</td>
-                  <td className="px-4 py-3 uppercase text-slate-300">{ioc.type}</td>
-                  <td className="px-4 py-3">
-                    <SeverityBadge value={ioc.severity} />
-                  </td>
-                  <td className="px-4 py-3 text-slate-300">{ioc.confidence}%</td>
-                  <td className="px-4 py-3 text-slate-400">{(ioc.sources || []).join(', ') || '—'}</td>
+        <>
+          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-800 bg-slate-950/70 text-[11px] uppercase tracking-wider text-slate-400">
+                <tr>
+                  <th className="px-4 py-3">Indicator Value</th>
+                  <th className="px-4 py-3">Type</th>
+                  <th className="px-4 py-3">Severity</th>
+                  <th className="px-4 py-3">Confidence</th>
+                  <th className="px-4 py-3">Sources</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-800/80">
+                {indicators.map((ioc) => (
+                  <tr key={ioc._id} className="hover:bg-slate-800/30">
+                    <td className="px-4 py-3 font-mono text-cyan-300">{ioc.normalizedValue}</td>
+                    <td className="px-4 py-3 uppercase text-slate-300">{ioc.type}</td>
+                    <td className="px-4 py-3">
+                      <SeverityBadge value={ioc.severity} />
+                    </td>
+                    <td className="px-4 py-3 text-slate-300">{ioc.confidence}%</td>
+                    <td className="px-4 py-3">
+                      {(ioc.sources || []).includes('demo-sample') ? (
+                        <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-300">
+                          Demo Sample
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">{(ioc.sources || []).join(', ') || '—'}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <PaginationBar pagination={pagination} onPageChange={setPage} />
+        </>
       )}
     </div>
   );

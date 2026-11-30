@@ -10,7 +10,7 @@ TRINETRA is a Final Year Engineering academic prototype that combines Cyber Thre
 
 ## Technology Stack
 
-- **Frontend *(Active)*:** React, Vite, Tailwind CSS, React Router, Axios, Lucide React *(Recharts in Module 6; React Flow / Cytoscape in Module 14)*
+- **Frontend *(Active)*:** React, Vite, Tailwind CSS, React Router, Axios, Recharts, Lucide React *(React Flow / Cytoscape in Module 14)*
 - **Backend *(Active)*:** Node.js (ES Modules), Express.js, Mongoose, JWT (`jsonwebtoken`), `bcrypt`, `express-rate-limit`, Helmet, CORS, dotenv
 - **Database *(Active)*:** MongoDB Atlas (`trinetra` database)
 - **AI / ML Service *(Planned – Modules 9–11)*:** Python, FastAPI, Pydantic, Scikit-learn, Pandas, NumPy, spaCy
@@ -90,9 +90,13 @@ TRINETRA/
         ├── components/
         │   ├── common/
         │   │   ├── ModulePlaceholder.jsx
+        │   │   ├── PaginationBar.jsx
         │   │   ├── ProtectedRoute.jsx
         │   │   ├── StatCard.jsx
         │   │   └── StatusStates.jsx
+        │   ├── dashboard/
+        │   │   ├── RiskDistributionChart.jsx
+        │   │   └── ThreatTrendsChart.jsx
         │   └── layout/
         │       ├── DashboardLayout.jsx
         │       ├── Navbar.jsx
@@ -130,7 +134,7 @@ TRINETRA/
 | **Module 3** | Authentication & Authorization | **Completed** | `bcrypt` hashing, `JWT` register/login/me/logout, RBAC (`admin` / `analyst`) |
 | **Module 4** | Backend Core API Architecture | **Completed** | Uniform responses, validation, centralized errors, rate limits, core CRUD/report APIs |
 | **Module 5** | Frontend Initialization & UI | **Completed** | React + Vite + Tailwind CSS workspace, Axios JWT auth, 13 routed pages |
-| **Module 6** | Dashboard & Core Data Integration | Pending | Live KPI cards, Recharts risk distribution & threat trends |
+| **Module 6** | Dashboard & Core Data Integration | **Completed** | Recharts risk distribution & 7d/14d trends, analysis activity, demo-sample toggle, pagination |
 | **Module 7** | Threat Intelligence Data Integration | Pending | Incremental public connectors (MITRE, NVD, CISA KEV, URLhaus...) |
 | **Module 8** | IOC Extraction & Normalization | Pending | IPv4, Domain, URL, MD5, SHA-1, SHA-256, CVE extraction |
 | **Module 9** | AI/NLP Intelligence Processing | Pending | Python FastAPI service & advisory entity extraction |
@@ -204,7 +208,8 @@ npm start
 - `GET /api/v1/auth/me` — Protected profile check (`Authorization: Bearer <token>`)
 - `POST /api/v1/auth/logout` — Protected logout response for client token clearance
 - `GET /api/v1/auth/admin-check` — Protected RBAC check (`admin` role required)
-- `GET /api/v1/dashboard/summary` — Live MongoDB counts, severity/risk breakdowns, recent events & alerts *(Protected)*
+- `GET /api/v1/dashboard/summary?days=7|14` — Live MongoDB counts, severity/risk distributions, daily trends, recent events/alerts/analysis, and demo-sample status *(Protected)*
+- `POST /api/v1/dashboard/demo-seed` & `DELETE /api/v1/dashboard/demo-seed` — Load or clear clearly tagged `demo-sample` records in MongoDB *(Protected)*
 - `GET /api/v1/threats`, `GET /api/v1/threats/:id`, `POST /api/v1/threats`, `DELETE /api/v1/threats/:id` *(Admin only delete)*
 - `GET /api/v1/indicators`, `GET /api/v1/indicators/:id`, `POST /api/v1/indicators` *(IOC deduplication/upsert)*
 - `GET /api/v1/alerts`, `GET /api/v1/alerts/:id`, `POST /api/v1/alerts`, `PATCH /api/v1/alerts/:id/status`

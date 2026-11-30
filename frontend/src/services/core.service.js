@@ -5,8 +5,18 @@ export const fetchHealth = async () => {
   return response.data;
 };
 
-export const fetchDashboardSummary = async () => {
-  const response = await api.get('/api/v1/dashboard/summary');
+export const fetchDashboardSummary = async (days = 7) => {
+  const response = await api.get('/api/v1/dashboard/summary', { params: { days } });
+  return response.data.data;
+};
+
+export const seedDemoData = async () => {
+  const response = await api.post('/api/v1/dashboard/demo-seed');
+  return response.data.data;
+};
+
+export const clearDemoData = async () => {
+  const response = await api.delete('/api/v1/dashboard/demo-seed');
   return response.data.data;
 };
 

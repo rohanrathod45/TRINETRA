@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, Search, ShieldAlert } from 'lucide-react';
+import PaginationBar from '../components/common/PaginationBar.jsx';
 import { EmptyState, ErrorState, LoadingState, SeverityBadge } from '../components/common/StatusStates.jsx';
 import { extractApiError } from '../services/api.js';
 import { fetchThreats } from '../services/core.service.js';
 
 const ThreatIntelPage = () => {
   const [threats, setThreats] = useState([]);
+  const [pagination, setPagination] = useState(null);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [severity, setSeverity] = useState('');
@@ -15,17 +18,18 @@ const ThreatIntelPage = () => {
     setLoading(true);
     setError('');
     try {
-      const params = { limit: 25 };
+      const params = { page, limit: 10 };
       if (severity) params.severity = severity;
       if (search.trim()) params.search = search.trim();
       const res = await fetchThreats(params);
       setThreats(res.data || []);
+      setPagination(res.meta?.pagination || null);
     } catch (err) {
       setError(extractApiError(err, 'Unable to load threats.'));
     } finally {
       setLoading(false);
     }
-  }, [severity, search]);
+  }, [page, severity, search]);
 
   useEffect(() => {
     loadThreats();
@@ -58,7 +62,10 @@ const ThreatIntelPage = () => {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setPage(1);
+              setSearch(e.target.value);
+            }}
             placeholder="Search threat title, description, or ID..."
             className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
           />
@@ -66,7 +73,10 @@ const ThreatIntelPage = () => {
 
         <select
           value={severity}
-          onChange={(e) => setSeverity(e.target.value)}
+          onChange={(e) => {
+            setPage(1);
+            setSeverity(e.target.value);
+          }}
           className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
         >
           <option value="">All Severities</option>
@@ -85,37 +95,48 @@ const ThreatIntelPage = () => {
         <EmptyState
           icon={ShieldAlert}
           title="No threat records found"
-          description="Your MongoDB threats collection is currently clean. Public feeds (MITRE ATT&CK, NVD, CISA KEV, URLhaus) will populate this view in Module 7."
+          description="Your MongoDB threats collection is currently empty. Public feeds (MITRE ATT&CK, NVD, CISA KEV, URLhaus) will populate this view in Module 7, or load Demo Sample Data on the Dashboard."
         />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 bg-slate-950/70 text-[11px] uppercase tracking-wider text-slate-400">
-              <tr>
-                <th className="px-4 py-3">Title</th>
-                <th className="px-4 py-3">Category</th>
-                <th className="px-4 py-3">Severity</th>
-                <th className="px-4 py-3">Source</th>
-                <th className="px-4 py-3">Updated</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/80">
-              {threats.map((item) => (
-                <tr key={item._id} className="hover:bg-slate-800/30">
-                  <td className="px-4 py-3 font-medium text-slate-100">{item.title}</td>
-                  <td className="px-4 py-3 capitalize text-slate-300">{item.category}</td>
-                  <td className="px-4 py-3">
-                    <SeverityBadge value={item.severity} />
-                  </td>
-                  <td className="px-4 py-3 text-slate-300">{item.source}</td>
-                  <td className="px-4 py-3 text-slate-400">
-                    {new Date(item.updatedAt).toLocaleDateString()}
-                  </td>
+        <>
+          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-800 bg-slate-950/70 text-[11px] uppercase tracking-wider text-slate-400">
+                <tr>
+                  <th className="px-4 py-3">Title</th>
+                  <th className="px-4 py-3">Category</th>
+                  <th className="px-4 py-3">Severity</th>
+                  <th className="px-4 py-3">Source</th>
+                  <th className="px-4 py-3">Updated</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-800/80">
+                {threats.map((item) => (
+                  <tr key={item._id} className="hover:bg-slate-800/30">
+                    <td className="px-4 py-3 font-medium text-slate-100">{item.title}</td>
+                    <td className="px-4 py-3 capitalize text-slate-300">{item.category}</td>
+                    <td className="px-4 py-3">
+                      <SeverityBadge value={item.severity} />
+                    </td>
+                    <td className="px-4 py-3">
+                      {item.source === 'demo-sample' ? (
+                        <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-300">
+                          Demo Sample
+                        </span>
+                      ) : (
+                        <span className="text-slate-300">{item.source}</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-slate-400">
+                      {new Date(item.updatedAt).toLocaleDateString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <PaginationBar pagination={pagination} onPageChange={setPage} />
+        </>
       )}
     </div>
   );

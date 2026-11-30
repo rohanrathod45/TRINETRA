@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Bell, RefreshCw } from 'lucide-react';
+import PaginationBar from '../components/common/PaginationBar.jsx';
 import { EmptyState, ErrorState, LoadingState, SeverityBadge } from '../components/common/StatusStates.jsx';
 import { extractApiError } from '../services/api.js';
 import { fetchAlerts, updateAlertStatus } from '../services/core.service.js';
 
 const AlertsPage = () => {
   const [alerts, setAlerts] = useState([]);
+  const [pagination, setPagination] = useState(null);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -14,16 +17,17 @@ const AlertsPage = () => {
     setLoading(true);
     setError('');
     try {
-      const params = { limit: 25 };
+      const params = { page, limit: 10 };
       if (statusFilter) params.status = statusFilter;
       const res = await fetchAlerts(params);
       setAlerts(res.data || []);
+      setPagination(res.meta?.pagination || null);
     } catch (err) {
       setError(extractApiError(err, 'Unable to load alerts.'));
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, [page, statusFilter]);
 
   useEffect(() => {
     loadAlerts();
@@ -51,7 +55,10 @@ const AlertsPage = () => {
         <div className="flex items-center gap-3">
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setPage(1);
+              setStatusFilter(e.target.value);
+            }}
             className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
           >
             <option value="">All Statuses</option>
@@ -83,37 +90,48 @@ const AlertsPage = () => {
           description="Alerts generated automatically by risk thresholds (Module 13–14) will appear here."
         />
       ) : (
-        <div className="space-y-3">
-          {alerts.map((alert) => (
-            <div
-              key={alert._id}
-              className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900/60 p-4"
-            >
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-semibold text-slate-100">{alert.title}</h3>
-                  <SeverityBadge value={alert.severity} />
-                  <SeverityBadge value={alert.status} />
-                </div>
-                <p className="text-xs text-slate-400">
-                  Target: {alert.target || 'N/A'} • Risk Score: {alert.riskScore ?? 0}/100 • Confidence:{' '}
-                  {alert.confidence ?? 0}%
-                </p>
-              </div>
+        <>
+          <div className="space-y-3">
+            {alerts.map((alert) => {
+              const isDemo = (alert.evidence || []).includes('source:demo-sample');
+              return (
+                <div
+                  key={alert._id}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900/60 p-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-semibold text-slate-100">{alert.title}</h3>
+                      <SeverityBadge value={alert.severity} />
+                      <SeverityBadge value={alert.status} />
+                      {isDemo && (
+                        <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-300">
+                          Demo Sample
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-400">
+                      Target: {alert.target || 'N/A'} • Risk Score: {alert.riskScore ?? 0}/100 • Confidence:{' '}
+                      {alert.confidence ?? 0}%
+                    </p>
+                  </div>
 
-              <select
-                value={alert.status}
-                onChange={(e) => handleStatusChange(alert._id, e.target.value)}
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
-              >
-                <option value="open">Open</option>
-                <option value="investigating">Investigating</option>
-                <option value="resolved">Resolved</option>
-                <option value="false_positive">False Positive</option>
-              </select>
-            </div>
-          ))}
-        </div>
+                  <select
+                    value={alert.status}
+                    onChange={(e) => handleStatusChange(alert._id, e.target.value)}
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
+                  >
+                    <option value="open">Open</option>
+                    <option value="investigating">Investigating</option>
+                    <option value="resolved">Resolved</option>
+                    <option value="false_positive">False Positive</option>
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+          <PaginationBar pagination={pagination} onPageChange={setPage} />
+        </>
       )}
     </div>
   );
