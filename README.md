@@ -10,7 +10,7 @@ TRINETRA is a Final Year Engineering academic prototype that combines Cyber Thre
 
 ## Technology Stack
 
-- **Frontend *(Planned – Module 5)*:** React, Vite, Tailwind CSS, React Router, Axios, Recharts, React Flow / Cytoscape
+- **Frontend *(Active)*:** React, Vite, Tailwind CSS, React Router, Axios, Lucide React *(Recharts in Module 6; React Flow / Cytoscape in Module 14)*
 - **Backend *(Active)*:** Node.js (ES Modules), Express.js, Mongoose, JWT (`jsonwebtoken`), `bcrypt`, `express-rate-limit`, Helmet, CORS, dotenv
 - **Database *(Active)*:** MongoDB Atlas (`trinetra` database)
 - **AI / ML Service *(Planned – Modules 9–11)*:** Python, FastAPI, Pydantic, Scikit-learn, Pandas, NumPy, spaCy
@@ -23,59 +23,100 @@ TRINETRA is a Final Year Engineering academic prototype that combines Cyber Thre
 ```text
 TRINETRA/
 ├── README.md
-└── backend/
+├── backend/
+│   ├── .env.example
+│   ├── .gitignore
+│   ├── package.json
+│   ├── package-lock.json
+│   └── src/
+│       ├── app.js
+│       ├── server.js
+│       ├── config/
+│       │   └── db.js
+│       ├── controllers/
+│       │   ├── alert.controller.js
+│       │   ├── auth.controller.js
+│       │   ├── dashboard.controller.js
+│       │   ├── indicator.controller.js
+│       │   ├── report.controller.js
+│       │   └── threat.controller.js
+│       ├── middleware/
+│       │   ├── auth.middleware.js
+│       │   ├── error.middleware.js
+│       │   ├── security.middleware.js
+│       │   └── validate.middleware.js
+│       ├── models/
+│       │   ├── Alert.model.js
+│       │   ├── AuditRecord.model.js
+│       │   ├── Campaign.model.js
+│       │   ├── Indicator.model.js
+│       │   ├── IntelligenceEvent.model.js
+│       │   ├── NetworkEvent.model.js
+│       │   ├── Prediction.model.js
+│       │   ├── Threat.model.js
+│       │   ├── ThreatActor.model.js
+│       │   ├── User.model.js
+│       │   └── index.js
+│       ├── routes/
+│       │   ├── alert.routes.js
+│       │   ├── auth.routes.js
+│       │   ├── dashboard.routes.js
+│       │   ├── health.routes.js
+│       │   ├── indicator.routes.js
+│       │   ├── report.routes.js
+│       │   └── threat.routes.js
+│       ├── services/
+│       │   ├── alert.service.js
+│       │   ├── auth.service.js
+│       │   ├── dashboard.service.js
+│       │   ├── indicator.service.js
+│       │   ├── report.service.js
+│       │   └── threat.service.js
+│       └── utils/
+│           ├── AppError.js
+│           ├── apiResponse.js
+│           └── jwt.js
+└── frontend/
     ├── .env.example
     ├── .gitignore
+    ├── index.html
     ├── package.json
     ├── package-lock.json
+    ├── vite.config.js
     └── src/
-        ├── app.js
-        ├── server.js
-        ├── config/
-        │   └── db.js
-        ├── controllers/
-        │   ├── alert.controller.js
-        │   ├── auth.controller.js
-        │   ├── dashboard.controller.js
-        │   ├── indicator.controller.js
-        │   ├── report.controller.js
-        │   └── threat.controller.js
-        ├── middleware/
-        │   ├── auth.middleware.js
-        │   ├── error.middleware.js
-        │   ├── security.middleware.js
-        │   └── validate.middleware.js
-        ├── models/
-        │   ├── Alert.model.js
-        │   ├── AuditRecord.model.js
-        │   ├── Campaign.model.js
-        │   ├── Indicator.model.js
-        │   ├── IntelligenceEvent.model.js
-        │   ├── NetworkEvent.model.js
-        │   ├── Prediction.model.js
-        │   ├── Threat.model.js
-        │   ├── ThreatActor.model.js
-        │   ├── User.model.js
-        │   └── index.js
-        ├── routes/
-        │   ├── alert.routes.js
-        │   ├── auth.routes.js
-        │   ├── dashboard.routes.js
-        │   ├── health.routes.js
-        │   ├── indicator.routes.js
-        │   ├── report.routes.js
-        │   └── threat.routes.js
-        ├── services/
-        │   ├── alert.service.js
-        │   ├── auth.service.js
-        │   ├── dashboard.service.js
-        │   ├── indicator.service.js
-        │   ├── report.service.js
-        │   └── threat.service.js
-        └── utils/
-            ├── AppError.js
-            ├── apiResponse.js
-            └── jwt.js
+        ├── App.jsx
+        ├── index.css
+        ├── main.jsx
+        ├── components/
+        │   ├── common/
+        │   │   ├── ModulePlaceholder.jsx
+        │   │   ├── ProtectedRoute.jsx
+        │   │   ├── StatCard.jsx
+        │   │   └── StatusStates.jsx
+        │   └── layout/
+        │       ├── DashboardLayout.jsx
+        │       ├── Navbar.jsx
+        │       └── Sidebar.jsx
+        ├── context/
+        │   └── AuthContext.jsx
+        ├── pages/
+        │   ├── AlertsPage.jsx
+        │   ├── DashboardPage.jsx
+        │   ├── IocExplorerPage.jsx
+        │   ├── LoginPage.jsx
+        │   ├── NetworkAnalysisPage.jsx
+        │   ├── PredictionsPage.jsx
+        │   ├── RegisterPage.jsx
+        │   ├── ReportsPage.jsx
+        │   ├── SettingsPage.jsx
+        │   ├── ThreatCorrelationPage.jsx
+        │   ├── ThreatGraphPage.jsx
+        │   ├── ThreatIntelPage.jsx
+        │   └── WebsiteIntelPage.jsx
+        └── services/
+            ├── api.js
+            ├── auth.service.js
+            └── core.service.js
 ```
 
 ---
@@ -88,8 +129,8 @@ TRINETRA/
 | **Module 2** | MongoDB Atlas Integration | **Completed** | Mongoose Atlas connection (`trinetra` DB), `/health` DB state, 10 schemas verified |
 | **Module 3** | Authentication & Authorization | **Completed** | `bcrypt` hashing, `JWT` register/login/me/logout, RBAC (`admin` / `analyst`) |
 | **Module 4** | Backend Core API Architecture | **Completed** | Uniform responses, validation, centralized errors, rate limits, core CRUD/report APIs |
-| **Module 5** | Frontend Initialization & UI | Pending | React + Vite + Tailwind CSS dashboard & auth pages |
-| **Module 6** | Dashboard & Core Data Integration | Pending | Live KPI cards, charts, recent analysis feeds |
+| **Module 5** | Frontend Initialization & UI | **Completed** | React + Vite + Tailwind CSS workspace, Axios JWT auth, 13 routed pages |
+| **Module 6** | Dashboard & Core Data Integration | Pending | Live KPI cards, Recharts risk distribution & threat trends |
 | **Module 7** | Threat Intelligence Data Integration | Pending | Incremental public connectors (MITRE, NVD, CISA KEV, URLhaus...) |
 | **Module 8** | IOC Extraction & Normalization | Pending | IPv4, Domain, URL, MD5, SHA-1, SHA-256, CVE extraction |
 | **Module 9** | AI/NLP Intelligence Processing | Pending | Python FastAPI service & advisory entity extraction |
@@ -168,3 +209,25 @@ npm start
 - `GET /api/v1/indicators`, `GET /api/v1/indicators/:id`, `POST /api/v1/indicators` *(IOC deduplication/upsert)*
 - `GET /api/v1/alerts`, `GET /api/v1/alerts/:id`, `POST /api/v1/alerts`, `PATCH /api/v1/alerts/:id/status`
 - `GET /api/v1/reports/overview`, `GET /api/v1/reports/target/:target`
+
+---
+
+## Getting Started (Frontend)
+
+### 1. Install Dependencies
+```powershell
+cd frontend
+npm install
+```
+
+### 2. Optional Environment Configuration
+The frontend defaults to `http://localhost:5000`. To customize it, copy `.env.example` to `.env` inside `frontend/`:
+```powershell
+Copy-Item .env.example .env
+```
+
+### 3. Run the Frontend Server (Keep Backend Running on Port 5000)
+```powershell
+npm run dev
+```
+Open **`http://localhost:5173`** in your browser.
