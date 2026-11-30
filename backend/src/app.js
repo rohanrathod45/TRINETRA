@@ -3,6 +3,14 @@ import cors from 'cors';
 import helmet from 'helmet';
 import healthRoutes from './routes/health.routes.js';
 import authRoutes from './routes/auth.routes.js';
+import dashboardRoutes from './routes/dashboard.routes.js';
+import threatRoutes from './routes/threat.routes.js';
+import indicatorRoutes from './routes/indicator.routes.js';
+import alertRoutes from './routes/alert.routes.js';
+import reportRoutes from './routes/report.routes.js';
+import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
+import { apiLimiter } from './middleware/security.middleware.js';
+import { rejectNoSqlOperatorKeys } from './middleware/validate.middleware.js';
 
 const app = express();
 
@@ -21,25 +29,23 @@ app.use(
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
+// Reject $-prefixed or dotted NoSQL query operator keys across requests
+app.use(rejectNoSqlOperatorKeys);
+
+// Rate limiting across all versioned API routes
+app.use('/api/v1', apiLimiter);
+
 // API Routes
 app.use('/health', healthRoutes);
 app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/dashboard', dashboardRoutes);
+app.use('/api/v1/threats', threatRoutes);
+app.use('/api/v1/indicators', indicatorRoutes);
+app.use('/api/v1/alerts', alertRoutes);
+app.use('/api/v1/reports', reportRoutes);
 
-// 404 Handler for unmatched routes
-app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    message: `Route not found: ${req.method} ${req.originalUrl}`,
-  });
-});
-
-// Centralized Error Handling Middleware
-app.use((err, req, res, next) => {
-  const statusCode = err.statusCode || 500;
-  res.status(statusCode).json({
-    success: false,
-    message: err.message || 'Internal Server Error',
-  });
-});
+// 404 & Centralized Error Handling Middleware
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 export default app;

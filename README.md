@@ -11,7 +11,7 @@ TRINETRA is a Final Year Engineering academic prototype that combines Cyber Thre
 ## Technology Stack
 
 - **Frontend *(Planned – Module 5)*:** React, Vite, Tailwind CSS, React Router, Axios, Recharts, React Flow / Cytoscape
-- **Backend *(Active)*:** Node.js (ES Modules), Express.js, Mongoose, JWT (`jsonwebtoken`), `bcrypt`, Helmet, CORS, dotenv
+- **Backend *(Active)*:** Node.js (ES Modules), Express.js, Mongoose, JWT (`jsonwebtoken`), `bcrypt`, `express-rate-limit`, Helmet, CORS, dotenv
 - **Database *(Active)*:** MongoDB Atlas (`trinetra` database)
 - **AI / ML Service *(Planned – Modules 9–11)*:** Python, FastAPI, Pydantic, Scikit-learn, Pandas, NumPy, spaCy
 - **Deployment Targets:** Vercel (Frontend), Cloud Node/Python Hosting, MongoDB Atlas, GitHub
@@ -34,9 +34,17 @@ TRINETRA/
         ├── config/
         │   └── db.js
         ├── controllers/
-        │   └── auth.controller.js
+        │   ├── alert.controller.js
+        │   ├── auth.controller.js
+        │   ├── dashboard.controller.js
+        │   ├── indicator.controller.js
+        │   ├── report.controller.js
+        │   └── threat.controller.js
         ├── middleware/
-        │   └── auth.middleware.js
+        │   ├── auth.middleware.js
+        │   ├── error.middleware.js
+        │   ├── security.middleware.js
+        │   └── validate.middleware.js
         ├── models/
         │   ├── Alert.model.js
         │   ├── AuditRecord.model.js
@@ -50,11 +58,23 @@ TRINETRA/
         │   ├── User.model.js
         │   └── index.js
         ├── routes/
+        │   ├── alert.routes.js
         │   ├── auth.routes.js
-        │   └── health.routes.js
+        │   ├── dashboard.routes.js
+        │   ├── health.routes.js
+        │   ├── indicator.routes.js
+        │   ├── report.routes.js
+        │   └── threat.routes.js
         ├── services/
-        │   └── auth.service.js
+        │   ├── alert.service.js
+        │   ├── auth.service.js
+        │   ├── dashboard.service.js
+        │   ├── indicator.service.js
+        │   ├── report.service.js
+        │   └── threat.service.js
         └── utils/
+            ├── AppError.js
+            ├── apiResponse.js
             └── jwt.js
 ```
 
@@ -67,7 +87,7 @@ TRINETRA/
 | **Module 1** | Backend Initialization | **Completed** | Express ES Module server, middleware (`helmet`, `cors`, `dotenv`), `/health` route |
 | **Module 2** | MongoDB Atlas Integration | **Completed** | Mongoose Atlas connection (`trinetra` DB), `/health` DB state, 10 schemas verified |
 | **Module 3** | Authentication & Authorization | **Completed** | `bcrypt` hashing, `JWT` register/login/me/logout, RBAC (`admin` / `analyst`) |
-| **Module 4** | Backend Core API Architecture | Pending | Standardized responses, validators, controllers, routes |
+| **Module 4** | Backend Core API Architecture | **Completed** | Uniform responses, validation, centralized errors, rate limits, core CRUD/report APIs |
 | **Module 5** | Frontend Initialization & UI | Pending | React + Vite + Tailwind CSS dashboard & auth pages |
 | **Module 6** | Dashboard & Core Data Integration | Pending | Live KPI cards, charts, recent analysis feeds |
 | **Module 7** | Threat Intelligence Data Integration | Pending | Incremental public connectors (MITRE, NVD, CISA KEV, URLhaus...) |
@@ -143,3 +163,8 @@ npm start
 - `GET /api/v1/auth/me` — Protected profile check (`Authorization: Bearer <token>`)
 - `POST /api/v1/auth/logout` — Protected logout response for client token clearance
 - `GET /api/v1/auth/admin-check` — Protected RBAC check (`admin` role required)
+- `GET /api/v1/dashboard/summary` — Live MongoDB counts, severity/risk breakdowns, recent events & alerts *(Protected)*
+- `GET /api/v1/threats`, `GET /api/v1/threats/:id`, `POST /api/v1/threats`, `DELETE /api/v1/threats/:id` *(Admin only delete)*
+- `GET /api/v1/indicators`, `GET /api/v1/indicators/:id`, `POST /api/v1/indicators` *(IOC deduplication/upsert)*
+- `GET /api/v1/alerts`, `GET /api/v1/alerts/:id`, `POST /api/v1/alerts`, `PATCH /api/v1/alerts/:id/status`
+- `GET /api/v1/reports/overview`, `GET /api/v1/reports/target/:target`
