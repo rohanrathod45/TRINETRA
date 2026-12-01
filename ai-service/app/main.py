@@ -4,7 +4,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routers.nlp import router as nlp_router
+from app.routers.anomaly import router as anomaly_router
 from app.services.nlp_processor import get_nlp_status
+from app.services.anomaly_detector import get_anomaly_model_info
 
 load_dotenv()
 
@@ -32,12 +34,16 @@ app.add_middleware(
 @app.get("/health")
 def health_check():
     nlp_status = get_nlp_status()
+    anomaly_info = get_anomaly_model_info()
     return {
         "success": True,
         "service": "TRINETRA AI Service",
         "nlp_engine": nlp_status["engine"],
         "spacy_model": nlp_status["spacy_model"],
+        "anomaly_model_loaded": anomaly_info.get("loaded", False),
+        "anomaly_model_version": anomaly_info.get("model_version"),
     }
 
 
 app.include_router(nlp_router)
+app.include_router(anomaly_router)

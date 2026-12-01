@@ -40,3 +40,38 @@ class NlpExtractResponse(BaseModel):
     campaigns: List[ExtractedEntity]
     organizations: List[ExtractedEntity]
     summary: str
+
+
+class NetworkFlowInput(BaseModel):
+    src_ip: Optional[str] = None
+    dst_ip: Optional[str] = None
+    dst_port: int = Field(default=443, ge=0, le=65535)
+    protocol: str = Field(default="TCP")
+    connection_count: int = Field(default=1, ge=0)
+    bytes_sent: float = Field(default=0.0, ge=0.0)
+    bytes_received: float = Field(default=0.0, ge=0.0)
+    unique_destinations: int = Field(default=1, ge=0)
+    failed_connections: int = Field(default=0, ge=0)
+    connection_duration: float = Field(default=0.0, ge=0.0)
+    request_frequency: float = Field(default=0.0, ge=0.0)
+
+
+class AnomalyFlowResult(BaseModel):
+    index: int
+    is_anomaly: bool
+    anomaly_score: float
+    raw_decision_score: float
+    severity: str
+    reasons: List[str]
+
+
+class AnomalyDetectRequest(BaseModel):
+    flows: List[NetworkFlowInput] = Field(..., min_length=1, max_length=200)
+
+
+class AnomalyDetectResponse(BaseModel):
+    success: bool = True
+    model_version: str
+    total_flows: int
+    anomalies_detected: int
+    results: List[AnomalyFlowResult]

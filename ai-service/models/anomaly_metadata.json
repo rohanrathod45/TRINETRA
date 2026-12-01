@@ -1,0 +1,74 @@
+{
+  "model_version": "iforest-v1.0",
+  "algorithm": "IsolationForest (scikit-learn)",
+  "dataset_source": "research-benchmark-sample (CICIDS2017/UNSW-NB15 modeled)",
+  "total_rows": 1200,
+  "features": [
+    "connection_count",
+    "bytes_sent",
+    "bytes_received",
+    "unique_destinations",
+    "failed_connections",
+    "dst_port",
+    "connection_duration",
+    "request_frequency",
+    "protocol"
+  ],
+  "trained_at": "2026-12-01T13:58:39.605220+00:00",
+  "metrics": {
+    "accuracy": 0.9433,
+    "precision": 0.8152,
+    "recall": 1.0,
+    "f1_score": 0.8982,
+    "confusion_matrix": {
+      "tn": 208,
+      "fp": 17,
+      "fn": 0,
+      "tp": 75
+    },
+    "test_samples": 300,
+    "train_benign_samples": 675
+  },
+  "baselines": {
+    "connection_count": {
+      "mean": 7.609,
+      "std": 4.61,
+      "p95": 16.0
+    },
+    "bytes_sent": {
+      "mean": 2886.52,
+      "std": 2143.376,
+      "p95": 6245.3
+    },
+    "bytes_received": {
+      "mean": 14140.287,
+      "std": 12002.892,
+      "p95": 35016.7
+    },
+    "unique_destinations": {
+      "mean": 1.978,
+      "std": 0.799,
+      "p95": 3.0
+    },
+    "failed_connections": {
+      "mean": 0.11,
+      "std": 0.381,
+      "p95": 1.0
+    },
+    "dst_port": {
+      "mean": 583.324,
+      "std": 1463.682,
+      "p95": 3306.0
+    },
+    "connection_duration": {
+      "mean": 1.916,
+      "std": 1.63,
+      "p95": 4.437
+    },
+    "request_frequency": {
+      "mean": 5.415,
+      "std": 3.275,
+      "p95": 11.27
+    }
+  }
+}

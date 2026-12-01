@@ -95,3 +95,23 @@ export const processStoredThreatsWithNlp = async (limit = 5) => {
   });
   return response.data.data;
 };
+
+export const fetchNetworkStats = async () => {
+  const response = await api.get('/api/v1/network/stats');
+  return response.data.data;
+};
+
+export const fetchNetworkEvents = async (params = {}) => {
+  const response = await api.get('/api/v1/network/events', { params });
+  return response.data;
+};
+
+export const fetchNetworkSamples = async () => {
+  const response = await api.get('/api/v1/network/sample-flows');
+  return response.data.data.samples;
+};
+
+export const analyzeNetworkFlows = async (payload) => {
+  const response = await api.post('/api/v1/network/analyze', payload);
+  return response.data.data;
+};
