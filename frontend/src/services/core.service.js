@@ -78,3 +78,20 @@ export const syncIntelSource = async (sourceId, limit = 15) => {
   });
   return response.data.data;
 };
+
+export const fetchAiHealth = async () => {
+  const response = await api.get('/api/v1/analysis/ai-health');
+  return response.data.data;
+};
+
+export const processNlpAdvisory = async (payload) => {
+  const response = await api.post('/api/v1/analysis/nlp/process', payload);
+  return response.data.data;
+};
+
+export const processStoredThreatsWithNlp = async (limit = 5) => {
+  const response = await api.post('/api/v1/analysis/nlp/process-threats', null, {
+    params: { limit },
+  });
+  return response.data.data;
+};

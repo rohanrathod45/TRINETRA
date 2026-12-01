@@ -4,6 +4,7 @@ import PaginationBar from '../components/common/PaginationBar.jsx';
 import { EmptyState, ErrorState, LoadingState, SeverityBadge } from '../components/common/StatusStates.jsx';
 import { extractApiError } from '../services/api.js';
 import { fetchIntelSources, fetchThreats, syncIntelSource } from '../services/core.service.js';
+import NlpAnalyzerPanel from '../components/intel/NlpAnalyzerPanel.jsx';
 
 const ThreatIntelPage = () => {
   const [sources, setSources] = useState([]);
@@ -160,6 +161,9 @@ const ThreatIntelPage = () => {
           ))}
         </div>
       </section>
+
+      {/* AI / NLP Advisory Analyzer */}
+      <NlpAnalyzerPanel onPersisted={loadThreats} />
 
       {/* Filters */}
       <div className="flex flex-wrap gap-3 rounded-xl border border-slate-800 bg-slate-900/50 p-4">

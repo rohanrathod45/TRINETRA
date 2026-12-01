@@ -9,6 +9,7 @@ import indicatorRoutes from './routes/indicator.routes.js';
 import alertRoutes from './routes/alert.routes.js';
 import reportRoutes from './routes/report.routes.js';
 import intelRoutes from './routes/intel.routes.js';
+import analysisRoutes from './routes/analysis.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
 import { apiLimiter } from './middleware/security.middleware.js';
 import { rejectNoSqlOperatorKeys } from './middleware/validate.middleware.js';
@@ -45,6 +46,7 @@ app.use('/api/v1/indicators', indicatorRoutes);
 app.use('/api/v1/alerts', alertRoutes);
 app.use('/api/v1/reports', reportRoutes);
 app.use('/api/v1/intel', intelRoutes);
+app.use('/api/v1/analysis', analysisRoutes);
 
 // 404 & Centralized Error Handling Middleware
 app.use(notFoundHandler);

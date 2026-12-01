@@ -13,7 +13,7 @@ TRINETRA is a Final Year Engineering academic prototype that combines Cyber Thre
 - **Frontend *(Active)*:** React, Vite, Tailwind CSS, React Router, Axios, Recharts, Lucide React *(React Flow / Cytoscape in Module 14)*
 - **Backend *(Active)*:** Node.js (ES Modules), Express.js, Mongoose, JWT (`jsonwebtoken`), `bcrypt`, `axios`, `express-rate-limit`, Helmet, CORS, dotenv
 - **Database *(Active)*:** MongoDB Atlas (`trinetra` database)
-- **AI / ML Service *(Planned – Modules 9–11)*:** Python, FastAPI, Pydantic, Scikit-learn, Pandas, NumPy, spaCy
+- **AI / ML Service *(Active – Module 9 NLP; ML in Modules 10–11)*:** Python 3.12, FastAPI, Uvicorn, Pydantic, spaCy (`en_core_web_sm`) *(Scikit-learn, Pandas, NumPy in Modules 10–11)*
 - **Deployment Targets:** Vercel (Frontend), Cloud Node/Python Hosting, MongoDB Atlas, GitHub
 
 ---
@@ -23,6 +23,18 @@ TRINETRA is a Final Year Engineering academic prototype that combines Cyber Thre
 ```text
 TRINETRA/
 ├── README.md
+├── ai-service/
+│   ├── .env.example
+│   ├── .gitignore
+│   ├── requirements.txt
+│   └── app/
+│       ├── __init__.py
+│       ├── main.py
+│       ├── schemas.py
+│       ├── routers/
+│       │   └── nlp.py
+│       └── services/
+│           └── nlp_processor.py
 ├── backend/
 │   ├── .env.example
 │   ├── .gitignore
@@ -35,6 +47,7 @@ TRINETRA/
 │       │   └── db.js
 │       ├── controllers/
 │       │   ├── alert.controller.js
+│       │   ├── analysis.controller.js
 │       │   ├── auth.controller.js
 │       │   ├── dashboard.controller.js
 │       │   ├── indicator.controller.js
@@ -60,6 +73,7 @@ TRINETRA/
 │       │   └── index.js
 │       ├── routes/
 │       │   ├── alert.routes.js
+│       │   ├── analysis.routes.js
 │       │   ├── auth.routes.js
 │       │   ├── dashboard.routes.js
 │       │   ├── health.routes.js
@@ -77,12 +91,14 @@ TRINETRA/
 │       │   │   ├── mitreAttack.connector.js
 │       │   │   ├── nvd.connector.js
 │       │   │   └── urlhaus.connector.js
+│       │   ├── aiClient.service.js
 │       │   ├── alert.service.js
 │       │   ├── auth.service.js
 │       │   ├── dashboard.service.js
 │       │   ├── indicator.service.js
 │       │   ├── intelSync.service.js
 │       │   ├── iocExtractor.service.js
+│       │   ├── nlpIntel.service.js
 │       │   ├── report.service.js
 │       │   └── threat.service.js
 │       └── utils/
@@ -110,6 +126,8 @@ TRINETRA/
         │   ├── dashboard/
         │   │   ├── RiskDistributionChart.jsx
         │   │   └── ThreatTrendsChart.jsx
+        │   ├── intel/
+        │   │   └── NlpAnalyzerPanel.jsx
         │   └── layout/
         │       ├── DashboardLayout.jsx
         │       ├── Navbar.jsx
@@ -150,7 +168,7 @@ TRINETRA/
 | **Module 6** | Dashboard & Core Data Integration | **Completed** | Recharts risk distribution & 7d/14d trends, analysis activity, demo-sample toggle, pagination |
 | **Module 7** | Threat Intelligence Data Integration | **Completed** | 7 incremental connectors (CISA KEV, NVD, MITRE ATT&CK, Feodo, CERT, URLhaus, MalwareBazaar) |
 | **Module 8** | IOC Extraction & Normalization | **Completed** | Rule-based extractor, refanging, validation & deduplication for all 7 IOC types + UI explorer |
-| **Module 9** | AI/NLP Intelligence Processing | Pending | Python FastAPI service & advisory entity extraction |
+| **Module 9** | AI/NLP Intelligence Processing | **Completed** | Python 3.12 FastAPI service, `spaCy` + rules NLP extractor, Node bridge & UI panel |
 | **Module 10** | AI-Based Network Anomaly Detection | Pending | Isolation Forest on research datasets / demo telemetry |
 | **Module 11** | Threat Classification | Pending | Supervised classifier + evaluation metrics |
 | **Module 12** | Threat Correlation Engine | Pending | Entity, temporal, behavioral, multi-source correlation |
@@ -199,6 +217,8 @@ JWT_EXPIRES_IN=1d
 # Optional Public TI Keys (Module 7)
 NVD_API_KEY=
 ABUSECH_AUTH_KEY=
+# Python FastAPI AI Microservice (Module 9+)
+AI_SERVICE_URL=http://localhost:8000
 ```
 
 ### 3. Run the Backend Server
@@ -231,6 +251,25 @@ npm start
 - `GET /api/v1/alerts`, `GET /api/v1/alerts/:id`, `POST /api/v1/alerts`, `PATCH /api/v1/alerts/:id/status`
 - `GET /api/v1/reports/overview`, `GET /api/v1/reports/target/:target`
 - `GET /api/v1/intel/sources` & `POST /api/v1/intel/sync/:source` — List & sync public threat feeds (`cisa-kev`, `nvd`, `mitre-attack`, `feodo-tracker`, `cert-advisories`, `urlhaus`, `malware-bazaar`) *(Protected)*
+- `GET /api/v1/analysis/ai-health`, `POST /api/v1/analysis/nlp/process`, `POST /api/v1/analysis/nlp/process-threats` — Python FastAPI NLP health & advisory entity extraction *(Protected)*
+
+---
+
+## Getting Started (AI Service – Python FastAPI)
+
+### 1. Create Virtual Environment & Install Dependencies (Python 3.12)
+```powershell
+cd ai-service
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m spacy download en_core_web_sm
+```
+
+### 2. Run the FastAPI Server (Port 8000)
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+Verify at **`http://localhost:8000/health`** or interactive docs at **`http://localhost:8000/docs`**.
 
 ---
 
