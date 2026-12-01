@@ -1,6 +1,7 @@
 import Indicator from '../models/Indicator.model.js';
 import AppError from '../utils/AppError.js';
 import { escapeRegex } from '../middleware/validate.middleware.js';
+import { SUPPORTED_IOC_TYPES, validateIoc } from './iocExtractor.service.js';
 
 export const listIndicators = async ({ type, severity, isMalicious, search, skip = 0, limit = 20 }) => {
   const filter = {};
@@ -33,10 +34,38 @@ export const getIndicatorById = async (id) => {
 };
 
 /**
- * Creates a new normalized indicator or merges new sources/tags into an existing one.
+ * Returns aggregated counts of stored indicators grouped by IOC type and malicious flag.
+ */
+export const getIndicatorStats = async () => {
+  const [byTypeAgg, total, maliciousCount] = await Promise.all([
+    Indicator.aggregate([{ $group: { _id: '$type', count: { $sum: 1 } } }]),
+    Indicator.countDocuments(),
+    Indicator.countDocuments({ isMalicious: true }),
+  ]);
+
+  const byType = {};
+  for (const type of SUPPORTED_IOC_TYPES) {
+    byType[type] = 0;
+  }
+  for (const row of byTypeAgg) {
+    if (row._id && Object.hasOwn(byType, row._id)) {
+      byType[row._id] = row.count;
+    }
+  }
+
+  return { total, maliciousCount, byType };
+};
+
+/**
+ * Validates, normalizes, and creates or merges an indicator without duplicates.
  */
 export const upsertIndicator = async (payload) => {
-  const normalizedValue = payload.value.trim().toLowerCase();
+  const validation = validateIoc(payload.value, payload.type);
+  if (!validation.valid) {
+    throw new AppError(400, validation.reason);
+  }
+
+  const normalizedValue = validation.normalizedValue;
   const existing = await Indicator.findOne({ normalizedValue, type: payload.type });
 
   if (existing) {
@@ -65,7 +94,7 @@ export const upsertIndicator = async (payload) => {
       : ['manual-entry'];
 
   const indicator = await Indicator.create({
-    value: payload.value.trim(),
+    value: validation.value,
     normalizedValue,
     type: payload.type,
     confidence: typeof payload.confidence === 'number' ? payload.confidence : 50,

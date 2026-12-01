@@ -30,6 +30,28 @@ export const fetchIndicators = async (params = {}) => {
   return response.data;
 };
 
+export const fetchIndicatorStats = async () => {
+  const response = await api.get('/api/v1/indicators/stats');
+  return response.data.data;
+};
+
+export const fetchIndicatorById = async (id) => {
+  const response = await api.get(`/api/v1/indicators/${id}`);
+  return response.data.data.indicator;
+};
+
+export const extractIocsFromText = async (payload) => {
+  const response = await api.post('/api/v1/indicators/extract', payload);
+  return response.data.data;
+};
+
+export const scanStoredThreatsForIocs = async (limit = 50) => {
+  const response = await api.post('/api/v1/indicators/scan-threats', null, {
+    params: { limit },
+  });
+  return response.data.data;
+};
+
 export const fetchAlerts = async (params = {}) => {
   const response = await api.get('/api/v1/alerts', { params });
   return response.data;

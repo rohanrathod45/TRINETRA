@@ -82,6 +82,7 @@ TRINETRA/
 │       │   ├── dashboard.service.js
 │       │   ├── indicator.service.js
 │       │   ├── intelSync.service.js
+│       │   ├── iocExtractor.service.js
 │       │   ├── report.service.js
 │       │   └── threat.service.js
 │       └── utils/
@@ -148,7 +149,7 @@ TRINETRA/
 | **Module 5** | Frontend Initialization & UI | **Completed** | React + Vite + Tailwind CSS workspace, Axios JWT auth, 13 routed pages |
 | **Module 6** | Dashboard & Core Data Integration | **Completed** | Recharts risk distribution & 7d/14d trends, analysis activity, demo-sample toggle, pagination |
 | **Module 7** | Threat Intelligence Data Integration | **Completed** | 7 incremental connectors (CISA KEV, NVD, MITRE ATT&CK, Feodo, CERT, URLhaus, MalwareBazaar) |
-| **Module 8** | IOC Extraction & Normalization | Pending | IPv4, Domain, URL, MD5, SHA-1, SHA-256, CVE extraction |
+| **Module 8** | IOC Extraction & Normalization | **Completed** | Rule-based extractor, refanging, validation & deduplication for all 7 IOC types + UI explorer |
 | **Module 9** | AI/NLP Intelligence Processing | Pending | Python FastAPI service & advisory entity extraction |
 | **Module 10** | AI-Based Network Anomaly Detection | Pending | Isolation Forest on research datasets / demo telemetry |
 | **Module 11** | Threat Classification | Pending | Supervised classifier + evaluation metrics |
@@ -226,7 +227,7 @@ npm start
 - `GET /api/v1/dashboard/summary?days=7|14` — Live MongoDB counts, severity/risk distributions, daily trends, recent events/alerts/analysis, and demo-sample status *(Protected)*
 - `POST /api/v1/dashboard/demo-seed` & `DELETE /api/v1/dashboard/demo-seed` — Load or clear clearly tagged `demo-sample` records in MongoDB *(Protected)*
 - `GET /api/v1/threats`, `GET /api/v1/threats/:id`, `POST /api/v1/threats`, `DELETE /api/v1/threats/:id` *(Admin only delete)*
-- `GET /api/v1/indicators`, `GET /api/v1/indicators/:id`, `POST /api/v1/indicators` *(IOC deduplication/upsert)*
+- `GET /api/v1/indicators`, `GET /api/v1/indicators/stats`, `GET /api/v1/indicators/:id`, `POST /api/v1/indicators`, `POST /api/v1/indicators/extract`, `POST /api/v1/indicators/scan-threats` *(IOC validation, refanging, extraction & deduplication)*
 - `GET /api/v1/alerts`, `GET /api/v1/alerts/:id`, `POST /api/v1/alerts`, `PATCH /api/v1/alerts/:id/status`
 - `GET /api/v1/reports/overview`, `GET /api/v1/reports/target/:target`
 - `GET /api/v1/intel/sources` & `POST /api/v1/intel/sync/:source` — List & sync public threat feeds (`cisa-kev`, `nvd`, `mitre-attack`, `feodo-tracker`, `cert-advisories`, `urlhaus`, `malware-bazaar`) *(Protected)*
