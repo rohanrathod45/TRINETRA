@@ -12,6 +12,7 @@ import intelRoutes from './routes/intel.routes.js';
 import analysisRoutes from './routes/analysis.routes.js';
 import networkRoutes from './routes/network.routes.js';
 import correlationRoutes from './routes/correlation.routes.js';
+import predictionRoutes from './routes/prediction.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
 import { apiLimiter } from './middleware/security.middleware.js';
 import { rejectNoSqlOperatorKeys } from './middleware/validate.middleware.js';
@@ -51,6 +52,7 @@ app.use('/api/v1/intel', intelRoutes);
 app.use('/api/v1/analysis', analysisRoutes);
 app.use('/api/v1/network', networkRoutes);
 app.use('/api/v1/correlation', correlationRoutes);
+app.use('/api/v1/predictions', predictionRoutes);
 
 // 404 & Centralized Error Handling Middleware
 app.use(notFoundHandler);

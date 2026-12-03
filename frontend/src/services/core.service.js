@@ -140,3 +140,28 @@ export const fetchCorrelatedCampaignById = async (id) => {
   const response = await api.get(`/api/v1/correlation/campaigns/${id}`);
   return response.data.data.campaign;
 };
+
+export const fetchPredictionSummary = async () => {
+  const response = await api.get('/api/v1/predictions/summary');
+  return response.data.data;
+};
+
+export const fetchPredictions = async (params = {}) => {
+  const response = await api.get('/api/v1/predictions', { params });
+  return response.data;
+};
+
+export const fetchPredictionById = async (id) => {
+  const response = await api.get(`/api/v1/predictions/${id}`);
+  return response.data.data.prediction;
+};
+
+export const runFusionPrediction = async (payload) => {
+  const response = await api.post('/api/v1/predictions/fuse', payload);
+  return response.data.data;
+};
+
+export const runBatchFusion = async (payload = {}) => {
+  const response = await api.post('/api/v1/predictions/fuse-batch', payload);
+  return response.data.data;
+};

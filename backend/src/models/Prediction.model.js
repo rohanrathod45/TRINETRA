@@ -62,6 +62,29 @@ const predictionSchema = new mongoose.Schema(
         ref: 'IntelligenceEvent',
       },
     ],
+    correlatedCampaigns: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Campaign',
+      },
+    ],
+    relatedIndicators: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Indicator',
+      },
+    ],
+    networkEvents: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'NetworkEvent',
+      },
+    ],
+    alertTriggered: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Alert',
+      default: null,
+    },
     modelVersion: {
       type: String,
       trim: true,
@@ -79,6 +102,7 @@ const predictionSchema = new mongoose.Schema(
 );
 
 predictionSchema.index({ target: 1, createdAt: -1 });
+predictionSchema.index({ riskLevel: 1, createdAt: -1 });
 
 const Prediction = mongoose.model('Prediction', predictionSchema);
 
