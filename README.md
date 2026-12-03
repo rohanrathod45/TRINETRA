@@ -65,6 +65,7 @@ TRINETRA/
 │       │   ├── alert.controller.js
 │       │   ├── analysis.controller.js
 │       │   ├── auth.controller.js
+│       │   ├── correlation.controller.js
 │       │   ├── dashboard.controller.js
 │       │   ├── indicator.controller.js
 │       │   ├── intel.controller.js
@@ -92,6 +93,7 @@ TRINETRA/
 │       │   ├── alert.routes.js
 │       │   ├── analysis.routes.js
 │       │   ├── auth.routes.js
+│       │   ├── correlation.routes.js
 │       │   ├── dashboard.routes.js
 │       │   ├── health.routes.js
 │       │   ├── indicator.routes.js
@@ -112,6 +114,7 @@ TRINETRA/
 │       │   ├── aiClient.service.js
 │       │   ├── alert.service.js
 │       │   ├── auth.service.js
+│       │   ├── correlation.service.js
 │       │   ├── dashboard.service.js
 │       │   ├── indicator.service.js
 │       │   ├── intelSync.service.js
@@ -142,6 +145,8 @@ TRINETRA/
         │   │   ├── ProtectedRoute.jsx
         │   │   ├── StatCard.jsx
         │   │   └── StatusStates.jsx
+        │   ├── correlation/
+        │   │   └── CampaignDetailPanel.jsx
         │   ├── dashboard/
         │   │   ├── RiskDistributionChart.jsx
         │   │   └── ThreatTrendsChart.jsx
@@ -192,7 +197,7 @@ TRINETRA/
 | **Module 9** | AI/NLP Intelligence Processing | **Completed** | Python 3.12 FastAPI service, `spaCy` + rules NLP extractor, Node bridge & UI panel |
 | **Module 10** | AI-Based Network Anomaly Detection | **Completed** | Isolation Forest + `StandardScaler` on benchmark/Mode B flows, metrics, Node bridge & interactive UI |
 | **Module 11** | Threat Classification | **Completed** | Supervised Random Forest vs Logistic Regression comparison, per-class metrics, confusion matrix & UI |
-| **Module 12** | Threat Correlation Engine | Pending | Entity, temporal, behavioral, multi-source correlation |
+| **Module 12** | Threat Correlation Engine | **Completed** | Entity, multi-source, temporal & behavioral MITRE correlation into explainable Campaigns + UI |
 | **Module 13** | AI Fusion, Risk Scoring & Prediction | Pending | Explainable `0–100` risk score, confidence, stored predictions |
 | **Module 14** | Threat Graph, Alerts & Reports | Pending | Interactive relationship graph, alerts workflow, reports |
 | **Module 15** | Evidence Layer, Testing & Deployment | Pending | Tamper-evident audit hashes, E2E testing, cloud deployment |
@@ -274,6 +279,7 @@ npm start
 - `GET /api/v1/intel/sources` & `POST /api/v1/intel/sync/:source` — List & sync public threat feeds (`cisa-kev`, `nvd`, `mitre-attack`, `feodo-tracker`, `cert-advisories`, `urlhaus`, `malware-bazaar`) *(Protected)*
 - `GET /api/v1/analysis/ai-health`, `POST /api/v1/analysis/nlp/process`, `POST /api/v1/analysis/nlp/process-threats` — Python FastAPI NLP health & advisory entity extraction *(Protected)*
 - `GET /api/v1/network/stats`, `GET /api/v1/network/sample-flows`, `GET /api/v1/network/events`, `POST /api/v1/network/analyze`, `POST /api/v1/network/classify` — Isolation Forest anomaly detection, supervised multi-class threat classification, held-out model metrics & MongoDB `NetworkEvent` persistence *(Protected)*
+- `GET /api/v1/correlation/summary`, `POST /api/v1/correlation/run`, `GET /api/v1/correlation/campaigns`, `GET /api/v1/correlation/campaigns/:id` — Entity, multi-source, temporal & behavioral threat correlation engine + explainable campaign evidence *(Protected)*
 
 ---
 

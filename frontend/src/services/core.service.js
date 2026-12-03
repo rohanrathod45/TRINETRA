@@ -120,3 +120,23 @@ export const classifyNetworkFlows = async (payload) => {
   const response = await api.post('/api/v1/network/classify', payload);
   return response.data.data;
 };
+
+export const fetchCorrelationSummary = async () => {
+  const response = await api.get('/api/v1/correlation/summary');
+  return response.data.data;
+};
+
+export const runThreatCorrelation = async (payload = {}) => {
+  const response = await api.post('/api/v1/correlation/run', payload);
+  return response.data.data;
+};
+
+export const fetchCorrelatedCampaigns = async (params = {}) => {
+  const response = await api.get('/api/v1/correlation/campaigns', { params });
+  return response.data;
+};
+
+export const fetchCorrelatedCampaignById = async (id) => {
+  const response = await api.get(`/api/v1/correlation/campaigns/${id}`);
+  return response.data.data.campaign;
+};
