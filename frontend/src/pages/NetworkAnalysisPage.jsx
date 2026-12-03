@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
-  AlertTriangle,
-  CheckCircle2,
   Cpu,
   FlaskConical,
+  Layers,
   Play,
   RefreshCw,
   ShieldAlert,
-  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import PaginationBar from '../components/common/PaginationBar.jsx';
@@ -19,6 +17,7 @@ import {
   LoadingState,
   SeverityBadge,
 } from '../components/common/StatusStates.jsx';
+import ModelMetricsPanel from '../components/network/ModelMetricsPanel.jsx';
 import { extractApiError } from '../services/api.js';
 import {
   analyzeNetworkFlows,
@@ -28,6 +27,15 @@ import {
 } from '../services/core.service.js';
 
 const PROTOCOLS = ['TCP', 'UDP', 'ICMP', 'HTTP', 'HTTPS', 'DNS', 'OTHER'];
+
+const CLASS_OPTIONS = [
+  'Benign',
+  'Scanning',
+  'CredentialAttack',
+  'Flooding',
+  'DataExfiltration',
+  'OtherAttack',
+];
 
 const INITIAL_FLOW_FORM = {
   srcIp: '10.0.1.15',
@@ -60,6 +68,15 @@ const FILTER_TABS = [
   { value: 'false', label: 'Benign Only' },
 ];
 
+const CLASS_BADGE_STYLES = {
+  Benign: 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300',
+  Scanning: 'border-amber-500/35 bg-amber-500/15 text-amber-300',
+  CredentialAttack: 'border-orange-500/35 bg-orange-500/15 text-orange-300',
+  Flooding: 'border-rose-500/35 bg-rose-500/15 text-rose-300',
+  DataExfiltration: 'border-fuchsia-500/35 bg-fuchsia-500/15 text-fuchsia-300',
+  OtherAttack: 'border-rose-500/35 bg-rose-500/15 text-rose-300',
+};
+
 const formatPct = (val) => (typeof val === 'number' ? `${(val * 100).toFixed(1)}%` : '—');
 
 const formatBytes = (num) => {
@@ -83,12 +100,16 @@ const toFlowPayload = (form) => ({
   requestFrequency: Number(form.requestFrequency) || 0,
 });
 
+const getClassBadgeStyle = (label) =>
+  CLASS_BADGE_STYLES[label] || 'border-slate-700 bg-slate-800 text-slate-300';
+
 const NetworkAnalysisPage = () => {
   const [stats, setStats] = useState(null);
   const [samples, setSamples] = useState([]);
   const [events, setEvents] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [anomalyFilter, setAnomalyFilter] = useState('');
+  const [labelFilter, setLabelFilter] = useState('');
   const [page, setPage] = useState(1);
 
   const [loadingPage, setLoadingPage] = useState(true);
@@ -100,33 +121,37 @@ const NetworkAnalysisPage = () => {
   const [analyzeError, setAnalyzeError] = useState('');
   const [analysisOutput, setAnalysisOutput] = useState(null);
 
-  const loadData = useCallback(async (targetPage = page, targetFilter = anomalyFilter) => {
-    setLoadingPage(true);
-    setPageError('');
-    try {
-      const params = { page: targetPage, limit: 10 };
-      if (targetFilter) params.isAnomaly = targetFilter;
+  const loadData = useCallback(
+    async (targetPage = page, targetAnomaly = anomalyFilter, targetLabel = labelFilter) => {
+      setLoadingPage(true);
+      setPageError('');
+      try {
+        const params = { page: targetPage, limit: 10 };
+        if (targetAnomaly) params.isAnomaly = targetAnomaly;
+        if (targetLabel) params.predictedLabel = targetLabel;
 
-      const [statsRes, samplesRes, eventsRes] = await Promise.all([
-        fetchNetworkStats(),
-        fetchNetworkSamples(),
-        fetchNetworkEvents(params),
-      ]);
+        const [statsRes, samplesRes, eventsRes] = await Promise.all([
+          fetchNetworkStats(),
+          fetchNetworkSamples(),
+          fetchNetworkEvents(params),
+        ]);
 
-      setStats(statsRes);
-      setSamples(samplesRes || []);
-      setEvents(eventsRes?.data || []);
-      setPagination(eventsRes?.meta?.pagination || null);
-    } catch (err) {
-      setPageError(extractApiError(err, 'Failed to load network anomaly data.'));
-    } finally {
-      setLoadingPage(false);
-    }
-  }, [page, anomalyFilter]);
+        setStats(statsRes);
+        setSamples(samplesRes || []);
+        setEvents(eventsRes?.data || []);
+        setPagination(eventsRes?.meta?.pagination || null);
+      } catch (err) {
+        setPageError(extractApiError(err, 'Failed to load network anomaly and classification data.'));
+      } finally {
+        setLoadingPage(false);
+      }
+    },
+    [page, anomalyFilter, labelFilter]
+  );
 
   useEffect(() => {
-    loadData(page, anomalyFilter);
-  }, [loadData, page, anomalyFilter]);
+    loadData(page, anomalyFilter, labelFilter);
+  }, [loadData, page, anomalyFilter, labelFilter]);
 
   const handleFieldChange = (key, value) => {
     setFlowForm((prev) => ({ ...prev, [key]: value }));
@@ -160,10 +185,10 @@ const NetworkAnalysisPage = () => {
         save: saveToDb,
       });
       setAnalysisOutput(result);
-      await loadData(1, anomalyFilter);
+      await loadData(1, anomalyFilter, labelFilter);
       setPage(1);
     } catch (err) {
-      setAnalyzeError(extractApiError(err, 'Failed to run Isolation Forest anomaly detection.'));
+      setAnalyzeError(extractApiError(err, 'Failed to analyze and classify network flow(s).'));
     } finally {
       setAnalyzing(false);
     }
@@ -180,20 +205,28 @@ const NetworkAnalysisPage = () => {
   };
 
   const modelInfo = stats?.modelInfo;
-  const metrics = modelInfo?.metrics;
-  const cm = metrics?.confusion_matrix;
+  const classifierInfo = stats?.classifierInfo;
+  const anomMetrics = modelInfo?.metrics;
+  const clfMetrics = classifierInfo?.metrics;
+  const aiReady = Boolean(modelInfo?.loaded || classifierInfo?.loaded);
 
   if (loadingPage && !stats) {
     return (
       <LoadingState
-        title="Loading Network Anomaly Console..."
-        message="Checking Isolation Forest model status and stored network events."
+        title="Loading Network ML Console..."
+        message="Checking Isolation Forest, Supervised Threat Classifier, and stored flow telemetry."
       />
     );
   }
 
   if (pageError && !stats) {
-    return <ErrorState title="Network Console Error" message={pageError} onRetry={() => loadData(page, anomalyFilter)} />;
+    return (
+      <ErrorState
+        title="Network Console Error"
+        message={pageError}
+        onRetry={() => loadData(page, anomalyFilter, labelFilter)}
+      />
+    );
   }
 
   return (
@@ -203,19 +236,19 @@ const NetworkAnalysisPage = () => {
         <div>
           <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-300">
             <Activity className="h-3.5 w-3.5" />
-            Module 10 · AI Network Anomaly Detection
+            Modules 10–11 · Anomaly Detection &amp; Threat Classification
           </div>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-50">
-            Isolation Forest Network Flow Analyzer
+            Network Flow Anomaly &amp; Threat Classification Console
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Score 9 flow-level traffic features using a scikit-learn StandardScaler + Isolation Forest pipeline via Python FastAPI.
+            Score network flow behavior with unsupervised Isolation Forest and classify attack categories using a supervised multi-class pipeline.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => loadData(page, anomalyFilter)}
+          onClick={() => loadData(page, anomalyFilter, labelFilter)}
           disabled={loadingPage}
           className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-200 hover:border-cyan-500/50 transition-colors cursor-pointer disabled:opacity-50"
         >
@@ -237,7 +270,7 @@ const NetworkAnalysisPage = () => {
         <StatCard
           title="Analyzed Flow Events"
           value={stats?.totalEvents ?? 0}
-          subtitle="Persisted NetworkEvent logs"
+          subtitle={`Benign baseline: ${stats?.benignCount ?? 0}`}
           icon={Activity}
           accent="cyan"
         />
@@ -249,98 +282,31 @@ const NetworkAnalysisPage = () => {
           accent="rose"
         />
         <StatCard
-          title="Benign Flows"
-          value={stats?.benignCount ?? 0}
-          subtitle="Within normal baseline"
-          icon={ShieldCheck}
-          accent="emerald"
-        />
-        <StatCard
-          title="Model Status"
+          title="Anomaly Model"
           value={modelInfo?.loaded ? modelInfo.model_version : 'Offline'}
           subtitle={
-            modelInfo?.loaded && metrics
-              ? `F1 ${formatPct(metrics.f1_score)} · Acc ${formatPct(metrics.accuracy)}`
+            modelInfo?.loaded && anomMetrics
+              ? `F1 ${formatPct(anomMetrics.f1_score)} · Acc ${formatPct(anomMetrics.accuracy)}`
               : modelInfo?.message || 'Start FastAPI service on :8000'
           }
           icon={Cpu}
           accent={modelInfo?.loaded ? 'cyan' : 'amber'}
         />
+        <StatCard
+          title="Threat Classifier"
+          value={classifierInfo?.loaded ? classifierInfo.model_version : 'Offline'}
+          subtitle={
+            classifierInfo?.loaded && clfMetrics
+              ? `Macro-F1 ${formatPct(clfMetrics.macro_f1)} · ${(classifierInfo.classes || []).length} classes`
+              : classifierInfo?.message || 'Run train_classifier.py'
+          }
+          icon={Layers}
+          accent={classifierInfo?.loaded ? 'emerald' : 'amber'}
+        />
       </div>
 
-      {/* Model Evaluation Card */}
-      <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
-          <div className="flex items-center gap-2.5">
-            <Cpu className="h-5 w-5 text-cyan-400" />
-            <div>
-              <h2 className="text-sm font-semibold text-slate-100">
-                Trained Pipeline &amp; Held-Out Evaluation Metrics
-              </h2>
-              <p className="text-xs text-slate-400">
-                Dataset: <span className="text-slate-200">{modelInfo?.dataset_source || 'Not loaded'}</span> ·{' '}
-                Algorithm: <span className="text-slate-200">{modelInfo?.algorithm || 'IsolationForest'}</span>
-              </p>
-            </div>
-          </div>
-
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-              modelInfo?.loaded
-                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                : 'border-rose-500/30 bg-rose-500/10 text-rose-300'
-            }`}
-          >
-            {modelInfo?.loaded ? (
-              <>
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Artifact Loaded ({modelInfo.total_rows} training/eval rows)
-              </>
-            ) : (
-              <>
-                <AlertTriangle className="h-3.5 w-3.5" />
-                FastAPI Model Offline
-              </>
-            )}
-          </span>
-        </div>
-
-        {modelInfo?.loaded && metrics ? (
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
-              <p className="text-[11px] uppercase tracking-wider text-slate-400">Accuracy</p>
-              <p className="mt-1 text-lg font-bold text-slate-100">{formatPct(metrics.accuracy)}</p>
-            </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
-              <p className="text-[11px] uppercase tracking-wider text-slate-400">Precision</p>
-              <p className="mt-1 text-lg font-bold text-cyan-300">{formatPct(metrics.precision)}</p>
-            </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
-              <p className="text-[11px] uppercase tracking-wider text-slate-400">Recall</p>
-              <p className="mt-1 text-lg font-bold text-emerald-300">{formatPct(metrics.recall)}</p>
-            </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
-              <p className="text-[11px] uppercase tracking-wider text-slate-400">F1 Score</p>
-              <p className="mt-1 text-lg font-bold text-slate-100">{formatPct(metrics.f1_score)}</p>
-            </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 col-span-2">
-              <p className="text-[11px] uppercase tracking-wider text-slate-400">
-                Held-Out Confusion Matrix ({metrics.test_samples} test flows)
-              </p>
-              <div className="mt-1.5 flex flex-wrap gap-3 text-xs">
-                <span className="text-emerald-300">TN: <strong>{cm?.tn ?? 0}</strong></span>
-                <span className="text-amber-300">FP: <strong>{cm?.fp ?? 0}</strong></span>
-                <span className="text-rose-300">FN: <strong>{cm?.fn ?? 0}</strong></span>
-                <span className="text-cyan-300">TP: <strong>{cm?.tp ?? 0}</strong></span>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <p className="mt-4 text-xs text-slate-400">
-            Start <code className="text-slate-200">ai-service</code> with <code className="text-slate-200">uvicorn app.main:app --port 8000</code> to view live pipeline metadata and score incoming flows.
-          </p>
-        )}
-      </div>
+      {/* Model Status & Honest Evaluation Metrics (Modules 10 & 11) */}
+      <ModelMetricsPanel modelInfo={modelInfo} classifierInfo={classifierInfo} />
 
       {/* Interactive Analyzer + Results */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -348,16 +314,16 @@ const NetworkAnalysisPage = () => {
         <div className="lg:col-span-7 rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-slate-100">Test Network Flow Features</h2>
+              <h2 className="text-sm font-semibold text-slate-100">Test &amp; Classify Network Flow Features</h2>
               <p className="text-xs text-slate-400">
-                Select a Mode B benchmark preset or enter custom feature counts to score anomaly risk.
+                Load any of the 6 Mode B presets (covering all 5 classes) or enter custom flow counts.
               </p>
             </div>
 
             <button
               type="button"
               onClick={handleRunAllPresets}
-              disabled={analyzing || samples.length === 0 || !modelInfo?.loaded}
+              disabled={analyzing || samples.length === 0 || !aiReady}
               className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-500/25 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Sparkles className="h-3.5 w-3.5" />
@@ -365,7 +331,6 @@ const NetworkAnalysisPage = () => {
             </button>
           </div>
 
-          {/* Preset Pills */}
           {samples.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {samples.map((sample) => {
@@ -455,16 +420,16 @@ const NetworkAnalysisPage = () => {
                   onChange={(e) => setSaveToDb(e.target.checked)}
                   className="rounded border-slate-700 bg-slate-950 text-cyan-500 focus:ring-cyan-500"
                 />
-                Persist analyzed events to MongoDB
+                Persist scored events &amp; threat labels to MongoDB
               </label>
 
               <button
                 type="submit"
-                disabled={analyzing || !modelInfo?.loaded}
+                disabled={analyzing || !aiReady}
                 className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Play className="h-3.5 w-3.5" />
-                {analyzing ? 'Scoring Flow...' : 'Analyze Flow'}
+                {analyzing ? 'Scoring & Classifying...' : 'Analyze & Classify Flow'}
               </button>
             </div>
           </form>
@@ -472,21 +437,21 @@ const NetworkAnalysisPage = () => {
 
         {/* Scored Results Panel */}
         <div className="lg:col-span-5 rounded-xl border border-slate-800 bg-slate-900/70 p-5 flex flex-col">
-          <h2 className="text-sm font-semibold text-slate-100">Latest Detection Output</h2>
+          <h2 className="text-sm font-semibold text-slate-100">Latest Detection &amp; Classification Output</h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            Calibrated anomaly score, severity tier, and contributing feature deviations.
+            Combined anomaly score, predicted threat category, class probabilities, and feature deviations.
           </p>
 
           {!analysisOutput ? (
             <div className="mt-4 flex-1 flex items-center justify-center">
               <EmptyState
                 icon={Activity}
-                title="No flow scored in this session"
-                description="Pick a preset or enter custom traffic counts and click Analyze Flow to inspect Isolation Forest scoring."
+                title="No flow analyzed in this session"
+                description="Choose a preset or enter traffic features and run analysis to inspect both anomaly scores and threat classifications."
               />
             </div>
           ) : (
-            <div className="mt-4 space-y-3 overflow-y-auto max-h-[380px] pr-1">
+            <div className="mt-4 space-y-3 overflow-y-auto max-h-[430px] pr-1">
               <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs">
                 <span className="text-slate-400">
                   Analyzed <strong className="text-slate-100">{analysisOutput.totalFlows}</strong> flow(s)
@@ -496,41 +461,65 @@ const NetworkAnalysisPage = () => {
                 </span>
               </div>
 
-              {(analysisOutput.results || []).map((res) => (
-                <div
-                  key={res.index}
-                  className={`rounded-lg border p-3.5 space-y-2 ${
-                    res.is_anomaly
-                      ? 'border-rose-500/35 bg-rose-950/15'
-                      : 'border-emerald-500/30 bg-emerald-950/10'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-slate-100">
-                        Flow #{res.index + 1} · {res.is_anomaly ? 'Anomalous' : 'Benign'}
+              {(analysisOutput.results || []).map((res) => {
+                const topProbs = Object.entries(res.class_probabilities || {}).slice(0, 3);
+                return (
+                  <div
+                    key={res.index}
+                    className={`rounded-lg border p-3.5 space-y-2.5 ${
+                      res.is_anomaly
+                        ? 'border-rose-500/35 bg-rose-950/15'
+                        : 'border-emerald-500/30 bg-emerald-950/10'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-100">Flow #{res.index + 1}</span>
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${getClassBadgeStyle(
+                            res.predicted_label
+                          )}`}
+                        >
+                          {res.predicted_label}
+                          {typeof res.classification_confidence === 'number'
+                            ? ` (${formatPct(res.classification_confidence)})`
+                            : ''}
+                        </span>
+                        <SeverityBadge value={res.severity} />
+                      </div>
+                      <span className="text-xs font-mono text-slate-200">
+                        Anomaly: {formatPct(res.anomaly_score)}
                       </span>
-                      <SeverityBadge value={res.severity} />
                     </div>
-                    <span className="text-xs font-mono text-slate-200">
-                      Score: {formatPct(res.anomaly_score)}
-                    </span>
-                  </div>
 
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                    <div
-                      className={`h-full transition-all ${res.is_anomaly ? 'bg-rose-500' : 'bg-emerald-500'}`}
-                      style={{ width: `${Math.min(100, Math.max(4, Math.round((res.anomaly_score || 0) * 100)))}%` }}
-                    />
-                  </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                      <div
+                        className={`h-full transition-all ${res.is_anomaly ? 'bg-rose-500' : 'bg-emerald-500'}`}
+                        style={{ width: `${Math.min(100, Math.max(4, Math.round((res.anomaly_score || 0) * 100)))}%` }}
+                      />
+                    </div>
 
-                  <ul className="space-y-1 text-[11px] text-slate-300 list-disc pl-4">
-                    {(res.reasons || []).map((reason, idx) => (
-                      <li key={idx}>{reason}</li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+                    {topProbs.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {topProbs.map(([cls, prob]) => (
+                          <span
+                            key={cls}
+                            className="rounded border border-slate-800 bg-slate-950/80 px-2 py-0.5 text-[10px] font-mono text-slate-300"
+                          >
+                            {cls}: {formatPct(prob)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <ul className="space-y-1 text-[11px] text-slate-300 list-disc pl-4">
+                      {(res.reasons || []).map((reason, idx) => (
+                        <li key={idx}>{reason}</li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -542,28 +531,46 @@ const NetworkAnalysisPage = () => {
           <div>
             <h2 className="text-sm font-semibold text-slate-100">Persisted Network Event History</h2>
             <p className="text-xs text-slate-400">
-              Flow telemetry stored in MongoDB <code className="text-slate-300">NetworkEvent</code> collection.
+              Flow telemetry, anomaly scores, and predicted threat categories in MongoDB <code className="text-slate-300">NetworkEvent</code>.
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950 p-1">
-            {FILTER_TABS.map((tab) => (
-              <button
-                key={tab.label}
-                type="button"
-                onClick={() => {
-                  setAnomalyFilter(tab.value);
-                  setPage(1);
-                }}
-                className={`rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                  anomalyFilter === tab.value
-                    ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={labelFilter}
+              onChange={(e) => {
+                setLabelFilter(e.target.value);
+                setPage(1);
+              }}
+              className="rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
+            >
+              <option value="">All Threat Classes</option>
+              {CLASS_OPTIONS.map((cls) => (
+                <option key={cls} value={cls}>
+                  {cls}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950 p-1">
+              {FILTER_TABS.map((tab) => (
+                <button
+                  key={tab.label}
+                  type="button"
+                  onClick={() => {
+                    setAnomalyFilter(tab.value);
+                    setPage(1);
+                  }}
+                  className={`rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    anomalyFilter === tab.value
+                      ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -571,7 +578,7 @@ const NetworkAnalysisPage = () => {
           <EmptyState
             icon={Activity}
             title="No network events found"
-            description="Analyze a benchmark preset or custom flow above to populate persisted anomaly detection events."
+            description="Run a benchmark flow batch or adjust your filters to inspect scored and classified events."
           />
         ) : (
           <>
@@ -582,9 +589,8 @@ const NetworkAnalysisPage = () => {
                     <th className="py-2.5 pr-4">Flow Endpoint</th>
                     <th className="py-2.5 pr-4">Proto / Port</th>
                     <th className="py-2.5 pr-4">Traffic Metrics</th>
-                    <th className="py-2.5 pr-4">Source Mode</th>
-                    <th className="py-2.5 pr-4">Score</th>
-                    <th className="py-2.5">Prediction</th>
+                    <th className="py-2.5 pr-4">Anomaly Score</th>
+                    <th className="py-2.5">Predicted Class</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/70">
@@ -609,25 +615,27 @@ const NetworkAnalysisPage = () => {
                           Sent {formatBytes(ev.bytesSent)} · Recv {formatBytes(ev.bytesReceived)} · {ev.requestFrequency}/s
                         </div>
                       </td>
-                      <td className="py-3 pr-4">
-                        <span className="inline-flex items-center rounded-full border border-slate-700 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-300">
-                          {ev.isSimulated ? 'Demo / Benchmark' : 'External CSV'}
+                      <td className="py-3 pr-4 font-mono">
+                        <span className={ev.isAnomaly ? 'text-rose-300 font-semibold' : 'text-emerald-300'}>
+                          {formatPct(ev.anomalyScore)}
                         </span>
-                        <div className="text-[10px] text-slate-500 mt-0.5">{ev.datasetSource}</div>
-                      </td>
-                      <td className="py-3 pr-4 font-mono text-slate-200">
-                        {formatPct(ev.anomalyScore)}
+                        <div className="text-[10px] text-slate-500">
+                          {ev.isSimulated ? 'Demo / Benchmark' : 'External CSV'}
+                        </div>
                       </td>
                       <td className="py-3">
                         <span
-                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                            ev.isAnomaly
-                              ? 'border-rose-500/35 bg-rose-500/15 text-rose-300'
-                              : 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
-                          }`}
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${getClassBadgeStyle(
+                            ev.predictedLabel
+                          )}`}
                         >
                           {ev.predictedLabel || (ev.isAnomaly ? 'Anomalous' : 'Benign')}
                         </span>
+                        {typeof ev.classificationConfidence === 'number' && (
+                          <div className="text-[10px] text-slate-400 mt-0.5 font-mono">
+                            Conf: {formatPct(ev.classificationConfidence)}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}

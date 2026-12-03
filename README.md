@@ -13,7 +13,7 @@ TRINETRA is a Final Year Engineering academic prototype that combines Cyber Thre
 - **Frontend *(Active)*:** React, Vite, Tailwind CSS, React Router, Axios, Recharts, Lucide React *(React Flow / Cytoscape in Module 14)*
 - **Backend *(Active)*:** Node.js (ES Modules), Express.js, Mongoose, JWT (`jsonwebtoken`), `bcrypt`, `axios`, `express-rate-limit`, Helmet, CORS, dotenv
 - **Database *(Active)*:** MongoDB Atlas (`trinetra` database)
-- **AI / ML Service *(Active – Modules 9–10 NLP & Anomaly Detection; Module 11 Classifiers Next)*:** Python 3.12, FastAPI, Uvicorn, Pydantic, spaCy (`en_core_web_sm`), Scikit-learn (`IsolationForest`, `StandardScaler`), Pandas, NumPy, Joblib *(Supervised classifiers in Module 11)*
+- **AI / ML Service *(Active – Modules 9–11 NLP, Anomaly Detection & Classification)*:** Python 3.12, FastAPI, Uvicorn, Pydantic, spaCy (`en_core_web_sm`), Scikit-learn (`IsolationForest`, `RandomForestClassifier`, `LogisticRegression`, `StandardScaler`), Pandas, NumPy, Joblib
 - **Deployment Targets:** Vercel (Frontend), Cloud Node/Python Hosting, MongoDB Atlas, GitHub
 
 ---
@@ -31,21 +31,26 @@ TRINETRA/
 │   │   └── network_flows_sample.csv
 │   ├── models/
 │   │   ├── anomaly_metadata.json
-│   │   └── anomaly_pipeline.joblib
+│   │   ├── anomaly_pipeline.joblib
+│   │   ├── classifier_metadata.json
+│   │   └── threat_classifier.joblib
 │   ├── training/
 │   │   ├── __init__.py
 │   │   ├── prepare_dataset.py
-│   │   └── train_anomaly.py
+│   │   ├── train_anomaly.py
+│   │   └── train_classifier.py
 │   └── app/
 │       ├── __init__.py
 │       ├── main.py
 │       ├── schemas.py
 │       ├── routers/
 │       │   ├── anomaly.py
+│       │   ├── classifier.py
 │       │   └── nlp.py
 │       └── services/
 │           ├── anomaly_detector.py
-│           └── nlp_processor.py
+│           ├── nlp_processor.py
+│           └── threat_classifier.py
 ├── backend/
 │   ├── .env.example
 │   ├── .gitignore
@@ -142,10 +147,12 @@ TRINETRA/
         │   │   └── ThreatTrendsChart.jsx
         │   ├── intel/
         │   │   └── NlpAnalyzerPanel.jsx
-        │   └── layout/
-        │       ├── DashboardLayout.jsx
-        │       ├── Navbar.jsx
-        │       └── Sidebar.jsx
+        │   ├── layout/
+        │   │   ├── DashboardLayout.jsx
+        │   │   ├── Navbar.jsx
+        │   │   └── Sidebar.jsx
+        │   └── network/
+        │       └── ModelMetricsPanel.jsx
         ├── context/
         │   └── AuthContext.jsx
         ├── pages/
@@ -184,7 +191,7 @@ TRINETRA/
 | **Module 8** | IOC Extraction & Normalization | **Completed** | Rule-based extractor, refanging, validation & deduplication for all 7 IOC types + UI explorer |
 | **Module 9** | AI/NLP Intelligence Processing | **Completed** | Python 3.12 FastAPI service, `spaCy` + rules NLP extractor, Node bridge & UI panel |
 | **Module 10** | AI-Based Network Anomaly Detection | **Completed** | Isolation Forest + `StandardScaler` on benchmark/Mode B flows, metrics, Node bridge & interactive UI |
-| **Module 11** | Threat Classification | Pending | Supervised classifier + evaluation metrics |
+| **Module 11** | Threat Classification | **Completed** | Supervised Random Forest vs Logistic Regression comparison, per-class metrics, confusion matrix & UI |
 | **Module 12** | Threat Correlation Engine | Pending | Entity, temporal, behavioral, multi-source correlation |
 | **Module 13** | AI Fusion, Risk Scoring & Prediction | Pending | Explainable `0–100` risk score, confidence, stored predictions |
 | **Module 14** | Threat Graph, Alerts & Reports | Pending | Interactive relationship graph, alerts workflow, reports |
@@ -266,7 +273,7 @@ npm start
 - `GET /api/v1/reports/overview`, `GET /api/v1/reports/target/:target`
 - `GET /api/v1/intel/sources` & `POST /api/v1/intel/sync/:source` — List & sync public threat feeds (`cisa-kev`, `nvd`, `mitre-attack`, `feodo-tracker`, `cert-advisories`, `urlhaus`, `malware-bazaar`) *(Protected)*
 - `GET /api/v1/analysis/ai-health`, `POST /api/v1/analysis/nlp/process`, `POST /api/v1/analysis/nlp/process-threats` — Python FastAPI NLP health & advisory entity extraction *(Protected)*
-- `GET /api/v1/network/stats`, `GET /api/v1/network/sample-flows`, `GET /api/v1/network/events`, `POST /api/v1/network/analyze` — Isolation Forest network anomaly detection, held-out model metrics & MongoDB `NetworkEvent` persistence *(Protected)*
+- `GET /api/v1/network/stats`, `GET /api/v1/network/sample-flows`, `GET /api/v1/network/events`, `POST /api/v1/network/analyze`, `POST /api/v1/network/classify` — Isolation Forest anomaly detection, supervised multi-class threat classification, held-out model metrics & MongoDB `NetworkEvent` persistence *(Protected)*
 
 ---
 
@@ -280,18 +287,19 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m spacy download en_core_web_sm
 ```
 
-### 2. Prepare Sample Dataset & Train Isolation Forest Model (Module 10)
+### 2. Prepare Sample Dataset & Train ML Models (Modules 10–11)
 ```powershell
 .\.venv\Scripts\python.exe -m training.prepare_dataset
 .\.venv\Scripts\python.exe -m training.train_anomaly
+.\.venv\Scripts\python.exe -m training.train_classifier
 ```
-*(Generates `data/network_flows_sample.csv` and saves `models/anomaly_pipeline.joblib` + `models/anomaly_metadata.json` with held-out evaluation metrics. Supports external CICIDS2017 / UNSW-NB15 CSV imports via `--csv`.)*
+*(Generates `data/network_flows_sample.csv` and saves `anomaly_pipeline.joblib` + `threat_classifier.joblib` with held-out evaluation metadata. Supports external CICIDS2017 / UNSW-NB15 CSV imports via `--input` / `--data`.)*
 
 ### 3. Run the FastAPI Server (Port 8000)
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
-Verify at **`http://localhost:8000/health`**, **`http://localhost:8000/ai/anomaly/model-info`**, or interactive docs at **`http://localhost:8000/docs`**.
+Verify at **`http://localhost:8000/health`**, **`http://localhost:8000/ai/anomaly/model-info`**, **`http://localhost:8000/ai/classify/model-info`**, or interactive docs at **`http://localhost:8000/docs`**.
 
 ---
 

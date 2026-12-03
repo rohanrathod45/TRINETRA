@@ -84,6 +84,19 @@ const networkEventSchema = new mongoose.Schema(
       trim: true,
       default: 'Benign',
     },
+    classificationConfidence: {
+      type: Number,
+      default: null,
+    },
+    classProbabilities: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
+    classifierVersion: {
+      type: String,
+      trim: true,
+      default: null,
+    },
     relatedIndicators: [
       {
         type: mongoose.Schema.Types.ObjectId,
@@ -101,6 +114,7 @@ const networkEventSchema = new mongoose.Schema(
 );
 
 networkEventSchema.index({ capturedAt: -1, isAnomaly: 1 });
+networkEventSchema.index({ predictedLabel: 1, capturedAt: -1 });
 
 const NetworkEvent = mongoose.model('NetworkEvent', networkEventSchema);
 

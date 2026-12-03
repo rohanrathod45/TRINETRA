@@ -1,0 +1,164 @@
+{
+  "model_version": "rf-classifier-v1.0",
+  "selected_algorithm": "RandomForestClassifier (scikit-learn)",
+  "classes": [
+    "Benign",
+    "Scanning",
+    "CredentialAttack",
+    "Flooding",
+    "DataExfiltration"
+  ],
+  "dataset_source": "research-benchmark-sample (CICIDS2017/UNSW-NB15 modeled)",
+  "total_rows": 1200,
+  "features": [
+    "connection_count",
+    "bytes_sent",
+    "bytes_received",
+    "unique_destinations",
+    "failed_connections",
+    "dst_port",
+    "connection_duration",
+    "request_frequency",
+    "protocol"
+  ],
+  "trained_at": "2026-12-03T05:20:16.691083+00:00",
+  "metrics": {
+    "accuracy": 1.0,
+    "macro_precision": 1.0,
+    "macro_recall": 1.0,
+    "macro_f1": 1.0,
+    "weighted_f1": 1.0,
+    "per_class": {
+      "Benign": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 225
+      },
+      "Scanning": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 19
+      },
+      "CredentialAttack": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 19
+      },
+      "Flooding": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 19
+      },
+      "DataExfiltration": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 18
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "Benign",
+        "Scanning",
+        "CredentialAttack",
+        "Flooding",
+        "DataExfiltration"
+      ],
+      "matrix": [
+        [
+          225,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          19,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          19,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          19,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          18
+        ]
+      ]
+    },
+    "test_samples": 300,
+    "train_samples": 900
+  },
+  "model_comparison": [
+    {
+      "algorithm": "RandomForestClassifier",
+      "accuracy": 1.0,
+      "macro_precision": 1.0,
+      "macro_recall": 1.0,
+      "macro_f1": 1.0,
+      "weighted_f1": 1.0
+    },
+    {
+      "algorithm": "LogisticRegression",
+      "accuracy": 1.0,
+      "macro_precision": 1.0,
+      "macro_recall": 1.0,
+      "macro_f1": 1.0,
+      "weighted_f1": 1.0
+    }
+  ],
+  "feature_importances": [
+    {
+      "feature": "bytes_sent",
+      "importance": 0.1812
+    },
+    {
+      "feature": "connection_duration",
+      "importance": 0.1437
+    },
+    {
+      "feature": "connection_count",
+      "importance": 0.1346
+    },
+    {
+      "feature": "failed_connections",
+      "importance": 0.1261
+    },
+    {
+      "feature": "unique_destinations",
+      "importance": 0.1155
+    },
+    {
+      "feature": "bytes_received",
+      "importance": 0.1045
+    },
+    {
+      "feature": "request_frequency",
+      "importance": 0.104
+    },
+    {
+      "feature": "dst_port",
+      "importance": 0.044
+    }
+  ]
+}

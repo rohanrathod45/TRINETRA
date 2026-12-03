@@ -115,3 +115,8 @@ export const analyzeNetworkFlows = async (payload) => {
   const response = await api.post('/api/v1/network/analyze', payload);
   return response.data.data;
 };
+
+export const classifyNetworkFlows = async (payload) => {
+  const response = await api.post('/api/v1/network/classify', payload);
+  return response.data.data;
+};

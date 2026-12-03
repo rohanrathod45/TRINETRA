@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
@@ -75,3 +75,24 @@ class AnomalyDetectResponse(BaseModel):
     total_flows: int
     anomalies_detected: int
     results: List[AnomalyFlowResult]
+
+
+class ClassifierFlowResult(BaseModel):
+    index: int
+    predicted_label: str
+    confidence: float
+    severity: str
+    probabilities: Dict[str, float]
+    reasons: List[str]
+
+
+class ClassifyRequest(BaseModel):
+    flows: List[NetworkFlowInput] = Field(..., min_length=1, max_length=200)
+
+
+class ClassifyResponse(BaseModel):
+    success: bool = True
+    model_version: str
+    selected_algorithm: str
+    total_flows: int
+    results: List[ClassifierFlowResult]

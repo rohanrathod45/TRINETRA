@@ -182,6 +182,22 @@ def clean_and_encode_flows(df: pd.DataFrame) -> pd.DataFrame:
     return cleaned[FEATURE_COLUMNS]
 
 
+def canonicalize_attack_category(raw_label: object) -> str:
+    """Maps raw CICIDS2017 / UNSW-NB15 or benchmark flow labels to canonical threat categories."""
+    text = str(raw_label or "").strip().lower()
+    if not text or text in ("benign", "normal", "0", "nan"):
+        return "Benign"
+    if any(k in text for k in ("scan", "recon", "analysis", "probe")):
+        return "Scanning"
+    if any(k in text for k in ("credential", "patator", "brute", "ssh", "ftp", "auth")):
+        return "CredentialAttack"
+    if any(k in text for k in ("flood", "ddos", "dos", "hulk", "goldeneye", "slowloris")):
+        return "Flooding"
+    if any(k in text for k in ("exfil", "bot", "infiltration", "backdoor", "c2")):
+        return "DataExfiltration"
+    return "OtherAttack"
+
+
 def load_external_research_csv(csv_path: Path) -> pd.DataFrame:
     """Maps common CICIDS2017 / UNSW-NB15 column aliases into TRINETRA schema."""
     raw = pd.read_csv(csv_path, low_memory=False)
@@ -201,6 +217,7 @@ def load_external_research_csv(csv_path: Path) -> pd.DataFrame:
         "Protocol": "protocol",
         "proto": "protocol",
         "Label": "attack_category",
+        "attack_cat": "attack_category",
         "label": "is_anomaly",
     }
     renamed = raw.rename(columns={k: v for k, v in col_map.items() if k in raw.columns})
@@ -209,10 +226,13 @@ def load_external_research_csv(csv_path: Path) -> pd.DataFrame:
         if col not in renamed.columns:
             renamed[col] = 1.0 if col in ("connection_count", "unique_destinations") else 0.0
 
+    if "attack_category" in renamed.columns:
+        renamed["attack_category"] = renamed["attack_category"].apply(canonicalize_attack_category)
+
     if "is_anomaly" not in renamed.columns and "attack_category" in renamed.columns:
-        renamed["is_anomaly"] = (
-            renamed["attack_category"].astype(str).str.strip().str.upper() != "BENIGN"
-        ).astype(int)
+        renamed["is_anomaly"] = (renamed["attack_category"] != "Benign").astype(int)
+    elif "attack_category" not in renamed.columns and "is_anomaly" in renamed.columns:
+        renamed["attack_category"] = np.where(renamed["is_anomaly"].astype(int) == 1, "OtherAttack", "Benign")
 
     if "protocol" not in renamed.columns:
         renamed["protocol"] = "TCP"

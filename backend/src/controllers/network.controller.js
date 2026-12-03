@@ -1,5 +1,6 @@
 import {
   analyzeAndStoreFlows,
+  classifyFlows,
   getNetworkStats,
   getSampleFlows,
   listNetworkEvents,
@@ -20,9 +21,9 @@ export const getStats = async (req, res, next) => {
 
 export const getEvents = async (req, res, next) => {
   try {
-    const { isAnomaly } = req.query;
+    const { isAnomaly, predictedLabel } = req.query;
     const { page, limit, skip } = req.pagination;
-    const { items, total } = await listNetworkEvents({ isAnomaly, skip, limit });
+    const { items, total } = await listNetworkEvents({ isAnomaly, predictedLabel, skip, limit });
 
     return sendPaginated(res, {
       message: 'Network events fetched successfully',
@@ -58,6 +59,22 @@ export const analyzeFlows = async (req, res, next) => {
     return sendSuccess(res, {
       statusCode: result.saved ? 201 : 200,
       message: `Analyzed ${result.totalFlows} flow(s); detected ${result.anomaliesDetected} anomaly(ies)`,
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const classifyTrafficFlows = async (req, res, next) => {
+  try {
+    const { flows, flow } = req.body || {};
+    const flowList = Array.isArray(flows) ? flows : flow ? [flow] : [];
+    const result = await classifyFlows({ flows: flowList });
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: `Classified ${result.totalFlows} flow(s) using ${result.selectedAlgorithm}`,
       data: result,
     });
   } catch (error) {
