@@ -22,6 +22,16 @@ const auditRecordSchema = new mongoose.Schema(
       required: [true, 'Evidence SHA-256 hash is required'],
       trim: true,
     },
+    payloadHash: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    metadataSummary: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     previousHash: {
       type: String,
       required: true,
@@ -57,6 +67,9 @@ const auditRecordSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+auditRecordSchema.index({ recordedAt: 1, _id: 1 });
+auditRecordSchema.index({ entityType: 1, decisionId: 1 });
 
 const AuditRecord = mongoose.model('AuditRecord', auditRecordSchema);
 

@@ -190,3 +190,28 @@ export const fetchTargetReport = async (target) => {
   const response = await api.get(`/api/v1/reports/target/${encodeURIComponent(target.trim())}`);
   return response.data.data.report;
 };
+
+export const analyzeWebsiteDomain = async (payload) => {
+  const response = await api.post('/api/v1/intel/website/analyze', payload);
+  return response.data.data;
+};
+
+export const fetchWebsiteCheckHistory = async (limit = 10) => {
+  const response = await api.get('/api/v1/intel/website/history', { params: { limit } });
+  return response.data.data.checks;
+};
+
+export const fetchAuditRecords = async (params = {}) => {
+  const response = await api.get('/api/v1/audit', { params });
+  return response.data;
+};
+
+export const verifyAuditChain = async () => {
+  const response = await api.get('/api/v1/audit/verify');
+  return response.data.data;
+};
+
+export const anchorAuditRecords = async (limit = 25) => {
+  const response = await api.post('/api/v1/audit/anchor', { limit });
+  return response.data.data;
+};

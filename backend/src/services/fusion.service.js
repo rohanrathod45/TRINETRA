@@ -8,6 +8,7 @@ import Threat from '../models/Threat.model.js';
 import { escapeRegex } from '../middleware/validate.middleware.js';
 import AppError from '../utils/AppError.js';
 import { createAlert } from './alert.service.js';
+import { appendAuditRecord } from './audit.service.js';
 
 export const FUSION_MODEL_VERSION = 'trinetra-fusion-v1.0';
 
@@ -28,7 +29,7 @@ const ML_CATEGORY_SCORE_MAP = {
   Anomalous: 75,
 };
 
-const getRiskLevel = (riskScore) => {
+export const getRiskLevel = (riskScore) => {
   if (riskScore >= 81) return 'CRITICAL';
   if (riskScore >= 61) return 'HIGH';
   if (riskScore >= 31) return 'MEDIUM';
@@ -103,7 +104,7 @@ const collectTargetEvidence = async (rawTarget) => {
   };
 };
 
-const computeFiveFactors = ({ indicators, threats, networkEvents, intelEvents, campaigns }) => {
+export const computeFiveFactors = ({ indicators, threats, networkEvents, intelEvents, campaigns }) => {
   // 1. IOC Reputation (weight 0.25)
   let iocRaw = 0;
   let iocReason = 'No stored Indicator matches observed for this target.';
@@ -368,9 +369,28 @@ export const fuseTargetRisk = async ({
     }
   }
 
+  let auditRecord = null;
+  try {
+    auditRecord = await appendAuditRecord({
+      entityType: 'Prediction',
+      decisionDoc: prediction.toObject(),
+      modelVersion: FUSION_MODEL_VERSION,
+    });
+    if (triggeredAlert) {
+      await appendAuditRecord({
+        entityType: 'Alert',
+        decisionDoc: triggeredAlert.toObject?.() || triggeredAlert,
+        modelVersion: 'trinetra-alerts-v1.0',
+      });
+    }
+  } catch {
+    // Non-fatal audit seal fallback
+  }
+
   return {
     prediction: prediction.toObject(),
     triggeredAlert: triggeredAlert ? triggeredAlert.toObject?.() || triggeredAlert : null,
+    auditRecord,
     matchedCounts: {
       indicators: evidence.indicators.length,
       threats: evidence.threats.length,

@@ -24,9 +24,13 @@ TRINETRA is a Final Year Engineering academic prototype that combines Cyber Thre
 TRINETRA/
 ├── README.md
 ├── ai-service/
+│   ├── .dockerignore
 │   ├── .env.example
 │   ├── .gitignore
+│   ├── Dockerfile
 │   ├── requirements.txt
+│   ├── tests/
+│   │   └── test_api.py
 │   ├── data/
 │   │   └── network_flows_sample.csv
 │   ├── models/
@@ -52,10 +56,18 @@ TRINETRA/
 │           ├── nlp_processor.py
 │           └── threat_classifier.py
 ├── backend/
+│   ├── .dockerignore
 │   ├── .env.example
 │   ├── .gitignore
+│   ├── Dockerfile
 │   ├── package.json
 │   ├── package-lock.json
+│   ├── scripts/
+│   │   └── verify-e2e.mjs
+│   ├── tests/
+│   │   ├── auditHashChain.test.js
+│   │   ├── fusionScoring.test.js
+│   │   └── iocAndWebsite.test.js
 │   └── src/
 │       ├── app.js
 │       ├── server.js
@@ -64,6 +76,7 @@ TRINETRA/
 │       ├── controllers/
 │       │   ├── alert.controller.js
 │       │   ├── analysis.controller.js
+│       │   ├── audit.controller.js
 │       │   ├── auth.controller.js
 │       │   ├── correlation.controller.js
 │       │   ├── dashboard.controller.js
@@ -94,6 +107,7 @@ TRINETRA/
 │       ├── routes/
 │       │   ├── alert.routes.js
 │       │   ├── analysis.routes.js
+│       │   ├── audit.routes.js
 │       │   ├── auth.routes.js
 │       │   ├── correlation.routes.js
 │       │   ├── dashboard.routes.js
@@ -117,6 +131,7 @@ TRINETRA/
 │       │   │   └── urlhaus.connector.js
 │       │   ├── aiClient.service.js
 │       │   ├── alert.service.js
+│       │   ├── audit.service.js
 │       │   ├── auth.service.js
 │       │   ├── correlation.service.js
 │       │   ├── dashboard.service.js
@@ -128,7 +143,8 @@ TRINETRA/
 │       │   ├── networkAnalysis.service.js
 │       │   ├── nlpIntel.service.js
 │       │   ├── report.service.js
-│       │   └── threat.service.js
+│       │   ├── threat.service.js
+│       │   └── websiteIntel.service.js
 │       └── utils/
 │           ├── AppError.js
 │           ├── apiResponse.js
@@ -139,6 +155,7 @@ TRINETRA/
     ├── index.html
     ├── package.json
     ├── package-lock.json
+    ├── vercel.json
     ├── vite.config.js
     └── src/
         ├── App.jsx
@@ -147,6 +164,8 @@ TRINETRA/
         ├── components/
         │   ├── alerts/
         │   │   └── AlertDetailPanel.jsx
+        │   ├── audit/
+        │   │   └── AuditIntegrityPanel.jsx
         │   ├── common/
         │   │   ├── ModulePlaceholder.jsx
         │   │   ├── PaginationBar.jsx
@@ -214,7 +233,7 @@ TRINETRA/
 | **Module 12** | Threat Correlation Engine | **Completed** | Entity, multi-source, temporal & behavioral MITRE correlation into explainable Campaigns + UI |
 | **Module 13** | AI Fusion, Risk Scoring & Prediction | **Completed** | Multi-signal `0–100` fusion score, factor explanations, auto-alerts & UI |
 | **Module 14** | Threat Graph, Alerts & Reports | **Completed** | Interactive React Flow graph, alerts investigation workflow & JSON/PDF reports |
-| **Module 15** | Evidence Layer, Testing & Deployment | Pending | Tamper-evident audit hashes, E2E testing, cloud deployment |
+| **Module 15** | Evidence Layer, Testing & Deployment | **Completed** | SHA-256 audit hash-chain ledger + tamper verification, unit/E2E tests, Dockerfiles & Vercel config |
 
 ---
 
@@ -292,10 +311,12 @@ npm start
 - `GET /api/v1/reports/overview`, `GET /api/v1/reports/target/:target`
 - `GET /api/v1/graph` — Relationship graph across Actors, Campaigns, Threats, IOCs, Network Flows, Predictions & Alerts *(Protected)*
 - `GET /api/v1/intel/sources` & `POST /api/v1/intel/sync/:source` — List & sync public threat feeds (`cisa-kev`, `nvd`, `mitre-attack`, `feodo-tracker`, `cert-advisories`, `urlhaus`, `malware-bazaar`) *(Protected)*
+- `POST /api/v1/intel/website/analyze` & `GET /api/v1/intel/website/history` — Mode A passive real-website check (DNS, RDAP, TLS cert, security headers + SSRF guard) & Mode B demo check *(Protected)*
 - `GET /api/v1/analysis/ai-health`, `POST /api/v1/analysis/nlp/process`, `POST /api/v1/analysis/nlp/process-threats` — Python FastAPI NLP health & advisory entity extraction *(Protected)*
 - `GET /api/v1/network/stats`, `GET /api/v1/network/sample-flows`, `GET /api/v1/network/events`, `POST /api/v1/network/analyze`, `POST /api/v1/network/classify` — Isolation Forest anomaly detection, supervised multi-class threat classification, held-out model metrics & MongoDB `NetworkEvent` persistence *(Protected)*
 - `GET /api/v1/correlation/summary`, `POST /api/v1/correlation/run`, `GET /api/v1/correlation/campaigns`, `GET /api/v1/correlation/campaigns/:id` — Entity, multi-source, temporal & behavioral threat correlation engine + explainable campaign evidence *(Protected)*
 - `GET /api/v1/predictions/summary`, `POST /api/v1/predictions/fuse`, `POST /api/v1/predictions/fuse-batch`, `GET /api/v1/predictions`, `GET /api/v1/predictions/:id` — Explainable 0–100 AI Fusion risk scoring, confidence tiers & auto-alerts *(Protected)*
+- `GET /api/v1/audit`, `GET /api/v1/audit/verify`, `POST /api/v1/audit/anchor` — SHA-256 tamper-evident audit hash-chain ledger, integrity verification & sealing *(Protected)*
 
 ---
 
@@ -344,3 +365,33 @@ Copy-Item .env.example .env
 npm run dev
 ```
 Open **`http://localhost:5173`** in your browser.
+
+---
+
+## Automated Testing (Module 15)
+
+```powershell
+# 1. Backend unit tests (IOC refanging, Fusion weights, SHA-256 hash chain)
+cd backend
+npm test
+
+# 2. Full-stack end-to-end smoke test against MongoDB Atlas (creates & cleans up temporary test records)
+npm run test:e2e
+
+# 3. Python FastAPI tests (Health, NLP, Isolation Forest & Threat Classifier)
+cd ../ai-service
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+
+# 4. Frontend production build verification
+cd ../frontend
+npm run build
+```
+
+---
+
+## Cloud Deployment Guide (Module 15)
+
+1. **Database (MongoDB Atlas):** Ensure Network Access permits outbound IPs from your Node backend host (or restrict to host egress IPs) and keep `MONGO_URI` in secret environment variables.
+2. **AI Microservice (`ai-service/Dockerfile`):** Deploy to Render, Railway, or Google Cloud Run using `ai-service/Dockerfile`. Set `ALLOWED_ORIGINS` to your deployed backend/frontend URLs.
+3. **Node.js Backend (`backend/Dockerfile`):** Deploy using `backend/Dockerfile`. Set `MONGO_URI`, `JWT_SECRET`, `AI_SERVICE_URL` (pointing to your deployed FastAPI URL), and comma-separated `CLIENT_URL` (e.g. `https://trinetra.vercel.app,http://localhost:5173`).
+4. **React Frontend (`frontend/vercel.json`):** Import `frontend/` into Vercel (`npm run build`, output `dist`). Set `VITE_API_BASE_URL` to your deployed backend URL. `vercel.json` includes SPA rewrite rules for React Router deep links.

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CheckCircle2, RefreshCw, Server, ShieldCheck } from 'lucide-react';
+import AuditIntegrityPanel from '../components/audit/AuditIntegrityPanel.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { API_BASE_URL, extractApiError } from '../services/api.js';
 import { fetchHealth } from '../services/core.service.js';
@@ -91,6 +92,8 @@ const SettingsPage = () => {
           )}
         </section>
       </div>
+
+      <AuditIntegrityPanel />
     </div>
   );
 };
