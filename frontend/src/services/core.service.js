@@ -165,3 +165,28 @@ export const runBatchFusion = async (payload = {}) => {
   const response = await api.post('/api/v1/predictions/fuse-batch', payload);
   return response.data.data;
 };
+
+export const fetchThreatGraph = async (params = {}) => {
+  const response = await api.get('/api/v1/graph', { params });
+  return response.data.data;
+};
+
+export const fetchAlertStats = async () => {
+  const response = await api.get('/api/v1/alerts/stats');
+  return response.data.data;
+};
+
+export const fetchAlertById = async (id) => {
+  const response = await api.get(`/api/v1/alerts/${id}`);
+  return response.data.data.alert;
+};
+
+export const createManualAlert = async (payload) => {
+  const response = await api.post('/api/v1/alerts', payload);
+  return response.data.data.alert;
+};
+
+export const fetchTargetReport = async (target) => {
+  const response = await api.get(`/api/v1/reports/target/${encodeURIComponent(target.trim())}`);
+  return response.data.data.report;
+};

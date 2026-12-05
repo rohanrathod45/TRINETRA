@@ -1,12 +1,43 @@
 import Alert from '../models/Alert.model.js';
+import { escapeRegex } from '../middleware/validate.middleware.js';
 import AppError from '../utils/AppError.js';
 
 const VALID_ALERT_STATUSES = ['open', 'investigating', 'resolved', 'false_positive'];
 
-export const listAlerts = async ({ status, severity, skip = 0, limit = 20 }) => {
+export const getAlertStats = async () => {
+  const [total, statusRows, severityRows] = await Promise.all([
+    Alert.countDocuments(),
+    Alert.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Alert.aggregate([{ $group: { _id: '$severity', count: { $sum: 1 } } }]),
+  ]);
+
+  const byStatus = { open: 0, investigating: 0, resolved: 0, false_positive: 0 };
+  for (const r of statusRows) {
+    if (r._id && r._id in byStatus) byStatus[r._id] = r.count;
+  }
+
+  const bySeverity = { critical: 0, high: 0, medium: 0, low: 0 };
+  for (const r of severityRows) {
+    if (r._id && r._id in bySeverity) bySeverity[r._id] = r.count;
+  }
+
+  return {
+    total,
+    byStatus,
+    bySeverity,
+    activeCount: (byStatus.open || 0) + (byStatus.investigating || 0),
+    highCriticalCount: (bySeverity.critical || 0) + (bySeverity.high || 0),
+  };
+};
+
+export const listAlerts = async ({ status, severity, search, skip = 0, limit = 20 }) => {
   const filter = {};
   if (status) filter.status = status;
   if (severity) filter.severity = severity;
+  if (search && typeof search === 'string' && search.trim()) {
+    const pattern = new RegExp(escapeRegex(search.trim()), 'i');
+    filter.$or = [{ title: pattern }, { target: pattern }];
+  }
 
   const [items, total] = await Promise.all([
     Alert.find(filter)
@@ -14,6 +45,7 @@ export const listAlerts = async ({ status, severity, skip = 0, limit = 20 }) => 
       .skip(skip)
       .limit(limit)
       .populate('indicators', 'value type severity')
+      .populate('prediction', 'target riskScore riskLevel mlCategory modelVersion')
       .lean(),
     Alert.countDocuments(filter),
   ]);

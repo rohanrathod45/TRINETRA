@@ -1,16 +1,29 @@
 import {
   createAlert,
   getAlertById,
+  getAlertStats,
   listAlerts,
   updateAlertStatus,
 } from '../services/alert.service.js';
 import { sendPaginated, sendSuccess } from '../utils/apiResponse.js';
 
+export const getStats = async (req, res, next) => {
+  try {
+    const stats = await getAlertStats();
+    return sendSuccess(res, {
+      message: 'Alert stats fetched successfully',
+      data: stats,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const getAlerts = async (req, res, next) => {
   try {
-    const { status, severity } = req.query;
+    const { status, severity, search } = req.query;
     const { page, limit, skip } = req.pagination;
-    const { items, total } = await listAlerts({ status, severity, skip, limit });
+    const { items, total } = await listAlerts({ status, severity, search, skip, limit });
 
     return sendPaginated(res, {
       message: 'Alerts fetched successfully',

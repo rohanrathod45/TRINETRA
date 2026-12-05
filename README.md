@@ -10,7 +10,7 @@ TRINETRA is a Final Year Engineering academic prototype that combines Cyber Thre
 
 ## Technology Stack
 
-- **Frontend *(Active)*:** React, Vite, Tailwind CSS, React Router, Axios, Recharts, Lucide React *(React Flow / Cytoscape in Module 14)*
+- **Frontend *(Active)*:** React, Vite, Tailwind CSS, React Router, Axios, Recharts, React Flow (`@xyflow/react`), jsPDF, Lucide React
 - **Backend *(Active)*:** Node.js (ES Modules), Express.js, Mongoose, JWT (`jsonwebtoken`), `bcrypt`, `axios`, `express-rate-limit`, Helmet, CORS, dotenv
 - **Database *(Active)*:** MongoDB Atlas (`trinetra` database)
 - **AI / ML Service *(Active – Modules 9–11 NLP, Anomaly Detection & Classification)*:** Python 3.12, FastAPI, Uvicorn, Pydantic, spaCy (`en_core_web_sm`), Scikit-learn (`IsolationForest`, `RandomForestClassifier`, `LogisticRegression`, `StandardScaler`), Pandas, NumPy, Joblib
@@ -67,6 +67,7 @@ TRINETRA/
 │       │   ├── auth.controller.js
 │       │   ├── correlation.controller.js
 │       │   ├── dashboard.controller.js
+│       │   ├── graph.controller.js
 │       │   ├── indicator.controller.js
 │       │   ├── intel.controller.js
 │       │   ├── network.controller.js
@@ -96,6 +97,7 @@ TRINETRA/
 │       │   ├── auth.routes.js
 │       │   ├── correlation.routes.js
 │       │   ├── dashboard.routes.js
+│       │   ├── graph.routes.js
 │       │   ├── health.routes.js
 │       │   ├── indicator.routes.js
 │       │   ├── intel.routes.js
@@ -119,6 +121,7 @@ TRINETRA/
 │       │   ├── correlation.service.js
 │       │   ├── dashboard.service.js
 │       │   ├── fusion.service.js
+│       │   ├── graph.service.js
 │       │   ├── indicator.service.js
 │       │   ├── intelSync.service.js
 │       │   ├── iocExtractor.service.js
@@ -142,6 +145,8 @@ TRINETRA/
         ├── index.css
         ├── main.jsx
         ├── components/
+        │   ├── alerts/
+        │   │   └── AlertDetailPanel.jsx
         │   ├── common/
         │   │   ├── ModulePlaceholder.jsx
         │   │   ├── PaginationBar.jsx
@@ -153,6 +158,8 @@ TRINETRA/
         │   ├── dashboard/
         │   │   ├── RiskDistributionChart.jsx
         │   │   └── ThreatTrendsChart.jsx
+        │   ├── graph/
+        │   │   └── GraphInspectorDrawer.jsx
         │   ├── intel/
         │   │   └── NlpAnalyzerPanel.jsx
         │   ├── layout/
@@ -183,6 +190,8 @@ TRINETRA/
             ├── api.js
             ├── auth.service.js
             └── core.service.js
+        └── utils/
+            └── reportPdf.js
 ```
 
 ---
@@ -204,7 +213,7 @@ TRINETRA/
 | **Module 11** | Threat Classification | **Completed** | Supervised Random Forest vs Logistic Regression comparison, per-class metrics, confusion matrix & UI |
 | **Module 12** | Threat Correlation Engine | **Completed** | Entity, multi-source, temporal & behavioral MITRE correlation into explainable Campaigns + UI |
 | **Module 13** | AI Fusion, Risk Scoring & Prediction | **Completed** | Multi-signal `0–100` fusion score, factor explanations, auto-alerts & UI |
-| **Module 14** | Threat Graph, Alerts & Reports | Pending | Interactive relationship graph, alerts workflow, reports |
+| **Module 14** | Threat Graph, Alerts & Reports | **Completed** | Interactive React Flow graph, alerts investigation workflow & JSON/PDF reports |
 | **Module 15** | Evidence Layer, Testing & Deployment | Pending | Tamper-evident audit hashes, E2E testing, cloud deployment |
 
 ---
@@ -279,8 +288,9 @@ npm start
 - `POST /api/v1/dashboard/demo-seed` & `DELETE /api/v1/dashboard/demo-seed` — Load or clear clearly tagged `demo-sample` records in MongoDB *(Protected)*
 - `GET /api/v1/threats`, `GET /api/v1/threats/:id`, `POST /api/v1/threats`, `DELETE /api/v1/threats/:id` *(Admin only delete)*
 - `GET /api/v1/indicators`, `GET /api/v1/indicators/stats`, `GET /api/v1/indicators/:id`, `POST /api/v1/indicators`, `POST /api/v1/indicators/extract`, `POST /api/v1/indicators/scan-threats` *(IOC validation, refanging, extraction & deduplication)*
-- `GET /api/v1/alerts`, `GET /api/v1/alerts/:id`, `POST /api/v1/alerts`, `PATCH /api/v1/alerts/:id/status`
+- `GET /api/v1/alerts`, `GET /api/v1/alerts/stats`, `GET /api/v1/alerts/:id`, `POST /api/v1/alerts`, `PATCH /api/v1/alerts/:id/status`
 - `GET /api/v1/reports/overview`, `GET /api/v1/reports/target/:target`
+- `GET /api/v1/graph` — Relationship graph across Actors, Campaigns, Threats, IOCs, Network Flows, Predictions & Alerts *(Protected)*
 - `GET /api/v1/intel/sources` & `POST /api/v1/intel/sync/:source` — List & sync public threat feeds (`cisa-kev`, `nvd`, `mitre-attack`, `feodo-tracker`, `cert-advisories`, `urlhaus`, `malware-bazaar`) *(Protected)*
 - `GET /api/v1/analysis/ai-health`, `POST /api/v1/analysis/nlp/process`, `POST /api/v1/analysis/nlp/process-threats` — Python FastAPI NLP health & advisory entity extraction *(Protected)*
 - `GET /api/v1/network/stats`, `GET /api/v1/network/sample-flows`, `GET /api/v1/network/events`, `POST /api/v1/network/analyze`, `POST /api/v1/network/classify` — Isolation Forest anomaly detection, supervised multi-class threat classification, held-out model metrics & MongoDB `NetworkEvent` persistence *(Protected)*
