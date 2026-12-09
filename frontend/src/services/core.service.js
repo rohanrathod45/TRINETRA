@@ -46,7 +46,7 @@ export const extractIocsFromText = async (payload) => {
 };
 
 export const scanStoredThreatsForIocs = async (limit = 50) => {
-  const response = await api.post('/api/v1/indicators/scan-threats', null, {
+  const response = await api.post('/api/v1/indicators/scan-threats', {}, {
     params: { limit },
   });
   return response.data.data;
@@ -73,7 +73,7 @@ export const fetchIntelSources = async () => {
 };
 
 export const syncIntelSource = async (sourceId, limit = 15) => {
-  const response = await api.post(`/api/v1/intel/sync/${sourceId}`, null, {
+  const response = await api.post(`/api/v1/intel/sync/${sourceId}`, {}, {
     params: { limit },
   });
   return response.data.data;
@@ -90,7 +90,7 @@ export const processNlpAdvisory = async (payload) => {
 };
 
 export const processStoredThreatsWithNlp = async (limit = 5) => {
-  const response = await api.post('/api/v1/analysis/nlp/process-threats', null, {
+  const response = await api.post('/api/v1/analysis/nlp/process-threats', {}, {
     params: { limit },
   });
   return response.data.data;
