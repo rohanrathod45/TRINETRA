@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  AlertTriangle,
   CheckCircle2,
   FileText,
   GitBranch,
@@ -19,10 +20,17 @@ import { RiskLevelBadge } from '../components/predictions/FusionDetailPanel.jsx'
 import { extractApiError } from '../services/api.js';
 import { analyzeWebsiteDomain, fetchWebsiteCheckHistory } from '../services/core.service.js';
 
+const MODE_A_PRESETS = [{ label: 'example.com', value: 'example.com' }, { label: 'cloudflare.com', value: 'cloudflare.com' }, { label: 'github.com', value: 'github.com' }];
+const MODE_B_PRESETS = [
+  { label: 'Low-Risk Hardened (:6001)', value: 'http://localhost:6001', safe: true },
+  { label: 'High-Risk Vulnerable (:6002)', value: 'http://localhost:6002', safe: false },
+];
+
 const WebsiteIntelPage = () => {
   const [mode, setMode] = useState('A');
   const [target, setTarget] = useState('example.com');
   const [runFusion, setRunFusion] = useState(true);
+  const [includeDemoTelemetry, setIncludeDemoTelemetry] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
@@ -41,6 +49,16 @@ const WebsiteIntelPage = () => {
     loadHistory();
   }, [loadHistory]);
 
+  const handleModeSwitch = (nextMode) => {
+    setMode(nextMode);
+    setError('');
+    if (nextMode === 'B' && !target.includes('localhost')) {
+      setTarget('http://localhost:6001');
+    } else if (nextMode === 'A' && target.includes('localhost')) {
+      setTarget('example.com');
+    }
+  };
+
   const handleAnalyze = async (e) => {
     e.preventDefault();
     if (!target.trim()) return;
@@ -51,6 +69,7 @@ const WebsiteIntelPage = () => {
         target: target.trim(),
         mode,
         runFusion,
+        includeDemoTelemetry: mode === 'B' ? includeDemoTelemetry : false,
       });
       setResult(res);
       await loadHistory();
@@ -62,6 +81,7 @@ const WebsiteIntelPage = () => {
   };
 
   const fusionPred = result?.fusion?.prediction;
+  const triggeredAlert = result?.fusion?.triggeredAlert;
 
   return (
     <div className="space-y-6">
@@ -76,7 +96,7 @@ const WebsiteIntelPage = () => {
             Website Domain Threat Intelligence
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Inspect any real public domain passively via DNS, RDAP, TLS certificates, security headers, feed IOC matches, and AI Fusion risk scoring.
+            Inspect real public websites passively (Mode A) or compare your hardened vs vulnerable local demo sites (Mode B).
           </p>
         </div>
 
@@ -94,7 +114,7 @@ const WebsiteIntelPage = () => {
       <div className="grid gap-4 md:grid-cols-2">
         <button
           type="button"
-          onClick={() => setMode('A')}
+          onClick={() => handleModeSwitch('A')}
           className={`rounded-xl border p-4 text-left transition cursor-pointer ${
             mode === 'A'
               ? 'border-cyan-500/60 bg-cyan-500/10'
@@ -112,7 +132,7 @@ const WebsiteIntelPage = () => {
 
         <button
           type="button"
-          onClick={() => setMode('B')}
+          onClick={() => handleModeSwitch('B')}
           className={`rounded-xl border p-4 text-left transition cursor-pointer ${
             mode === 'B'
               ? 'border-emerald-500/60 bg-emerald-500/10'
@@ -121,10 +141,10 @@ const WebsiteIntelPage = () => {
         >
           <div className="flex items-center gap-2 text-emerald-300 font-semibold text-sm">
             <ShieldCheck className="h-4 w-4" />
-            Mode B: Own Demo Target Inspection
+            Mode B: Own Demo Target Inspection (:6001 / :6002)
           </div>
           <p className="mt-1.5 text-xs text-slate-400">
-            Controlled evaluation against authorized project-owned demo domains or local targets alongside stored demo telemetry.
+            Live comparison between your Hardened Low-Risk Demo Site (:6001) and High-Vulnerability Demo Site (:6002) with ML telemetry &amp; Fusion alerts.
           </p>
         </button>
       </div>
@@ -135,7 +155,7 @@ const WebsiteIntelPage = () => {
         className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-4"
       >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12 items-end">
-          <div className="md:col-span-6">
+          <div className="md:col-span-5">
             <label className="block text-[11px] font-medium text-slate-400 mb-1">
               Website Domain or URL
             </label>
@@ -144,21 +164,32 @@ const WebsiteIntelPage = () => {
               required
               value={target}
               onChange={(e) => setTarget(e.target.value)}
-              placeholder="e.g. example.com, github.com, or https://cloudflare.com"
+              placeholder={mode === 'B' ? 'http://localhost:6001 or http://localhost:6002' : 'e.g. example.com, cloudflare.com'}
               className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none"
             />
           </div>
 
-          <div className="md:col-span-3 pb-2">
-            <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <div className="md:col-span-4 pb-1.5 space-y-1.5">
+            <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
               <input
                 type="checkbox"
                 checked={runFusion}
                 onChange={(e) => setRunFusion(e.target.checked)}
                 className="rounded border-slate-700 bg-slate-950 text-cyan-500 focus:ring-cyan-500"
               />
-              Also compute AI Fusion Risk Score
+              Compute AI Fusion Risk Score
             </label>
+            {mode === 'B' && (
+              <label className="flex items-center gap-2 text-xs text-emerald-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeDemoTelemetry}
+                  onChange={(e) => setIncludeDemoTelemetry(e.target.checked)}
+                  className="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-500"
+                />
+                Include Mode B Traffic &amp; CVE Telemetry Demo
+              </label>
+            )}
           </div>
 
           <div className="md:col-span-3">
@@ -174,17 +205,34 @@ const WebsiteIntelPage = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-slate-400">Sample public domains:</span>
-          {['example.com', 'cloudflare.com', 'github.com'].map((dom) => (
-            <button
-              key={dom}
-              type="button"
-              onClick={() => setTarget(dom)}
-              className="rounded border border-slate-700 bg-slate-950 px-2.5 py-0.5 font-mono text-[11px] text-cyan-300 hover:border-cyan-500/40 cursor-pointer"
-            >
-              {dom}
-            </button>
-          ))}
+          <span className="text-slate-400">
+            {mode === 'B' ? 'Authorized Demo Sites:' : 'Sample public domains:'}
+          </span>
+          {mode === 'B'
+            ? MODE_B_PRESETS.map((preset) => (
+                <button
+                  key={preset.value}
+                  type="button"
+                  onClick={() => setTarget(preset.value)}
+                  className={`rounded-md border px-2.5 py-1 font-mono text-[11px] cursor-pointer ${
+                    preset.safe
+                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                      : 'border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))
+            : MODE_A_PRESETS.map((preset) => (
+                <button
+                  key={preset.value}
+                  type="button"
+                  onClick={() => setTarget(preset.value)}
+                  className="rounded border border-slate-700 bg-slate-950 px-2.5 py-0.5 font-mono text-[11px] text-cyan-300 hover:border-cyan-500/40 cursor-pointer"
+                >
+                  {preset.label}
+                </button>
+              ))}
         </div>
 
         {error && (
@@ -199,8 +247,12 @@ const WebsiteIntelPage = () => {
         <EmptyState
           icon={Globe}
           badge={`Mode ${mode} Ready`}
-          title="Enter a real domain above to inspect passively"
-          description="TRINETRA will resolve public DNS & RDAP records, inspect the TLS certificate and security headers, cross-match stored threat feeds, and optionally compute an AI Fusion risk score."
+          title={mode === 'B' ? 'Select a Mode B demo website above' : 'Enter a real domain above to inspect passively'}
+          description={
+            mode === 'B'
+              ? 'Run node demo-targets/server.mjs and test http://localhost:6001 (Low Risk) vs http://localhost:6002 (High Risk) end-to-end.'
+              : 'TRINETRA will resolve public DNS & RDAP records, inspect the TLS certificate and security headers, cross-match stored threat feeds, and compute an AI Fusion risk score.'
+          }
         />
       ) : (
         <div className="space-y-6">
@@ -209,7 +261,7 @@ const WebsiteIntelPage = () => {
             <StatCard
               title="Security Hygiene Posture"
               value={`${result.postureScore}%`}
-              subtitle={`TLS, SPF/DMARC & ${result.httpHeaders?.passedCount ?? 0}/5 headers`}
+              subtitle={`${result.httpHeaders?.passedCount ?? 0}/5 security headers present`}
               icon={ShieldCheck}
               accent={result.postureScore >= 70 ? 'emerald' : result.postureScore >= 40 ? 'amber' : 'rose'}
             />
@@ -235,6 +287,18 @@ const WebsiteIntelPage = () => {
               accent={fusionPred?.riskLevel === 'CRITICAL' || fusionPred?.riskLevel === 'HIGH' ? 'rose' : 'cyan'}
             />
           </div>
+
+          {triggeredAlert && (
+            <div className="rounded-xl border border-rose-500/40 bg-rose-950/25 px-4 py-3 text-xs text-rose-200 flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+                <strong>Auto-Alert Generated:</strong> {triggeredAlert.title} ({triggeredAlert.riskScore}/100)
+              </span>
+              <Link to="/alerts" className="underline text-rose-300 font-semibold">
+                View in Alerts Console →
+              </Link>
+            </div>
+          )}
 
           {/* Action Bar */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 flex flex-wrap items-center justify-between gap-3">
@@ -266,9 +330,9 @@ const WebsiteIntelPage = () => {
 
           {/* Details Grid */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* DNS & RDAP */}
+            {/* DNS, RDAP & Mode B Exposures */}
             <div className="lg:col-span-6 rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-slate-100">Passive DNS &amp; RDAP Intelligence</h2>
+              <h2 className="text-sm font-semibold text-slate-100">DNS, Registration &amp; Surface Findings</h2>
 
               <div className="space-y-2 text-xs">
                 <p className="text-slate-400">
@@ -305,6 +369,27 @@ const WebsiteIntelPage = () => {
                 </div>
               </div>
 
+              {result.httpHeaders?.leakyBannerDetected && (
+                <div className="rounded-lg border border-rose-500/35 bg-rose-950/20 p-3 text-xs text-rose-200 space-y-1">
+                  <p className="font-semibold">Outdated / Leaky Server Fingerprints Detected:</p>
+                  {result.httpHeaders.serverHeader && <p className="font-mono">Server: {result.httpHeaders.serverHeader}</p>}
+                  {result.httpHeaders.poweredByHeader && (
+                    <p className="font-mono">X-Powered-By: {result.httpHeaders.poweredByHeader}</p>
+                  )}
+                </div>
+              )}
+
+              {(result.modeBArtifacts || []).length > 0 && (
+                <div className="rounded-lg border border-amber-500/35 bg-amber-950/20 p-3 text-xs text-amber-200 space-y-1">
+                  <p className="font-semibold">Mode B Exposed Artifacts:</p>
+                  <ul className="list-disc pl-4 space-y-0.5">
+                    {result.modeBArtifacts.map((msg, i) => (
+                      <li key={i}>{msg}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {result.rdapInfo?.available && (
                 <div className="border-t border-slate-800 pt-3 text-xs space-y-1 text-slate-400">
                   <p>
@@ -338,9 +423,9 @@ const WebsiteIntelPage = () => {
                   </p>
                 </div>
               ) : (
-                <p className="text-xs text-slate-400">
-                  TLS handshake unavailable ({result.tlsInfo?.error || 'no port 443 cert'}).
-                </p>
+                <div className="rounded-lg border border-amber-500/30 bg-amber-950/15 p-3 text-xs text-amber-200">
+                  {result.tlsInfo?.error || 'TLS handshake unavailable'}
+                </div>
               )}
 
               {result.httpHeaders?.reachable ? (
@@ -356,7 +441,7 @@ const WebsiteIntelPage = () => {
                           <CheckCircle2 className="h-3.5 w-3.5" /> Present
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-amber-300">
+                        <span className="inline-flex items-center gap-1 text-rose-300 font-medium">
                           <XCircle className="h-3.5 w-3.5" /> Missing
                         </span>
                       )}
@@ -365,7 +450,7 @@ const WebsiteIntelPage = () => {
                 </div>
               ) : (
                 <p className="text-xs text-slate-400">
-                  HTTPS HEAD check unreachable ({result.httpHeaders?.error || 'timeout'}).
+                  HTTP header check unreachable ({result.httpHeaders?.error || 'connection refused — make sure target is running'}).
                 </p>
               )}
             </div>

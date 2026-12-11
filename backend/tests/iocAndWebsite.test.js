@@ -25,3 +25,12 @@ test('normalizeTargetDomain strips protocol and rejects blank values', () => {
   assert.deepEqual(normalizeTargetDomain('8.8.8.8'), { target: '8.8.8.8', isIp: true });
   assert.throws(() => normalizeTargetDomain('   '), /Please enter a domain name/);
 });
+
+test('normalizeTargetDomain allows localhost with port only when allowLocal is true', () => {
+  assert.throws(() => normalizeTargetDomain('http://localhost:6001'), /Invalid domain format/);
+  const modeB = normalizeTargetDomain('http://localhost:6002', { allowLocal: true });
+  assert.equal(modeB.target, 'localhost:6002');
+  assert.equal(modeB.scheme, 'http');
+  assert.equal(modeB.port, 6002);
+  assert.equal(modeB.isLocal, true);
+});

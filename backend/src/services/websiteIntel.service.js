@@ -4,10 +4,12 @@ import tls from 'node:tls';
 import axios from 'axios';
 import Indicator from '../models/Indicator.model.js';
 import IntelligenceEvent from '../models/IntelligenceEvent.model.js';
-import Threat from '../models/Threat.model.js';
 import NetworkEvent from '../models/NetworkEvent.model.js';
+import Threat from '../models/Threat.model.js';
 import AppError from '../utils/AppError.js';
+import { runThreatCorrelation } from './correlation.service.js';
 import { fuseTargetRisk } from './fusion.service.js';
+import { analyzeAndStoreFlows } from './networkAnalysis.service.js';
 
 const HOSTNAME_REGEX = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/i;
 
@@ -23,35 +25,75 @@ const isPrivateOrReservedIpv4 = (ip) => {
   return false;
 };
 
-export const normalizeTargetDomain = (rawInput) => {
+export const normalizeTargetDomain = (rawInput, options = {}) => {
+  const { allowLocal = false } = options;
   let text = String(rawInput || '').trim().toLowerCase();
   if (!text) {
     throw new AppError(400, 'Please enter a domain name or URL (e.g. example.com).');
   }
-  text = text.replace(/^hxxps?:\/\//i, 'https://');
+
+  let scheme = 'https';
+  let port = null;
+  let host = text;
+
+  text = text.replace(/^hxxps:\/\//i, 'https://').replace(/^hxxp:\/\//i, 'http://');
   if (text.includes('://')) {
     try {
-      text = new URL(text).hostname;
+      const parsed = new URL(text);
+      scheme = parsed.protocol === 'http:' ? 'http' : 'https';
+      host = parsed.hostname.toLowerCase();
+      port = parsed.port ? Number(parsed.port) : null;
     } catch {
       throw new AppError(400, 'Invalid website URL or domain format.');
     }
   } else {
-    text = text.split('/')[0].split(':')[0];
+    const firstPart = text.split('/')[0];
+    const [rawHost, rawPort] = firstPart.split(':');
+    host = rawHost.toLowerCase();
+    if (rawPort && /^\d{1,5}$/.test(rawPort)) {
+      port = Number(rawPort);
+      if (allowLocal) scheme = 'http';
+    }
   }
-  text = text.replace(/\.+$/, '');
 
-  if (net.isIP(text)) {
-    return { target: text, isIp: true };
-  }
-  if (!HOSTNAME_REGEX.test(text)) {
+  host = host.replace(/\.+$/, '');
+  const isIp = Boolean(net.isIP(host));
+  const isLocalHost = host === 'localhost' || host === '127.0.0.1';
+
+  if (!isIp && !(allowLocal && isLocalHost) && !HOSTNAME_REGEX.test(host)) {
     throw new AppError(400, `Invalid domain format: '${rawInput}'. Example: example.com`);
   }
-  return { target: text, isIp: false };
+
+  if (port !== null && (port < 1 || port > 65535)) {
+    throw new AppError(400, `Invalid port number: ${port}`);
+  }
+
+  // Keep exact 2-field signature when allowLocal is false for backward compatibility
+  if (!allowLocal) {
+    return { target: host, isIp };
+  }
+
+  const targetId = port ? `${host}:${port}` : host;
+  return {
+    target: targetId,
+    host,
+    port,
+    scheme,
+    isIp,
+    isLocal: isLocalHost,
+  };
 };
 
-const inspectDnsPassive = async (domain, isIp) => {
-  if (isIp) {
-    return { a: [domain], mx: [], ns: [], txt: [], spfPresent: false, dmarcPresent: false };
+const inspectDnsPassive = async (host, isIp, isLocal) => {
+  if (isIp || isLocal) {
+    return {
+      a: [isLocal ? '127.0.0.1' : host],
+      mx: [],
+      ns: [],
+      txt: [],
+      spfPresent: false,
+      dmarcPresent: false,
+    };
   }
 
   const safeResolve = async (fn) => {
@@ -63,11 +105,11 @@ const inspectDnsPassive = async (domain, isIp) => {
   };
 
   const [a, mx, ns, txt, dmarcTxt] = await Promise.all([
-    safeResolve(() => dns.resolve4(domain)),
-    safeResolve(() => dns.resolveMx(domain)),
-    safeResolve(() => dns.resolveNs(domain)),
-    safeResolve(() => dns.resolveTxt(domain)),
-    safeResolve(() => dns.resolveTxt(`_dmarc.${domain}`)),
+    safeResolve(() => dns.resolve4(host)),
+    safeResolve(() => dns.resolveMx(host)),
+    safeResolve(() => dns.resolveNs(host)),
+    safeResolve(() => dns.resolveTxt(host)),
+    safeResolve(() => dns.resolveTxt(`_dmarc.${host}`)),
   ]);
 
   const flatTxt = txt.map((chunks) => chunks.join('')).slice(0, 10);
@@ -83,8 +125,16 @@ const inspectDnsPassive = async (domain, isIp) => {
   };
 };
 
-const inspectTlsCertificate = (host) =>
+const inspectTlsCertificate = (host, port = 443, scheme = 'https') =>
   new Promise((resolve) => {
+    if (scheme === 'http') {
+      resolve({
+        available: false,
+        error: 'Plain HTTP transport (no TLS/SSL encryption)',
+      });
+      return;
+    }
+
     const timer = setTimeout(() => {
       resolve({ available: false, error: 'TLS handshake timed out' });
     }, 5000);
@@ -93,7 +143,7 @@ const inspectTlsCertificate = (host) =>
       const socket = tls.connect(
         {
           host,
-          port: 443,
+          port: port || 443,
           servername: net.isIP(host) ? undefined : host,
           rejectUnauthorized: false,
         },
@@ -136,12 +186,12 @@ const inspectTlsCertificate = (host) =>
     }
   });
 
-const inspectHttpSecurityHeaders = async (host) => {
-  const url = `https://${host}`;
+const inspectHttpSecurityHeaders = async (probeUrl) => {
   try {
-    const res = await axios.head(url, {
+    const res = await axios.head(probeUrl, {
       timeout: 5000,
       maxRedirects: 2,
+      proxy: false,
       validateStatus: () => true,
       headers: { 'User-Agent': 'TRINETRA-Passive-Inspector/1.0' },
     });
@@ -175,11 +225,19 @@ const inspectHttpSecurityHeaders = async (host) => {
       },
     ];
 
+    const serverHeader = headers.server || null;
+    const poweredByHeader = headers['x-powered-by'] || null;
+    const leakyBannerDetected = Boolean(
+      (serverHeader && /\d/.test(serverHeader)) || poweredByHeader
+    );
+
     const passedCount = checks.filter((c) => c.present).length;
     return {
       reachable: true,
       statusCode: res.status,
-      serverHeader: headers.server || null,
+      serverHeader,
+      poweredByHeader,
+      leakyBannerDetected,
       checks,
       passedCount,
       totalChecks: checks.length,
@@ -188,6 +246,9 @@ const inspectHttpSecurityHeaders = async (host) => {
     return {
       reachable: false,
       error: err.message,
+      serverHeader: null,
+      poweredByHeader: null,
+      leakyBannerDetected: false,
       checks: [],
       passedCount: 0,
       totalChecks: 5,
@@ -195,10 +256,10 @@ const inspectHttpSecurityHeaders = async (host) => {
   }
 };
 
-const inspectRdapPassive = async (domain, isIp) => {
-  if (isIp) return { available: false };
+const inspectRdapPassive = async (host, isIp, isLocal) => {
+  if (isIp || isLocal) return { available: false };
   try {
-    const res = await axios.get(`https://rdap.org/domain/${encodeURIComponent(domain)}`, {
+    const res = await axios.get(`https://rdap.org/domain/${encodeURIComponent(host)}`, {
       timeout: 4500,
       headers: { Accept: 'application/rdap+json' },
     });
@@ -228,6 +289,166 @@ const inspectRdapPassive = async (domain, isIp) => {
   }
 };
 
+const inspectModeBExposedArtifacts = async (baseUrl) => {
+  const exposedFindings = [];
+  try {
+    const robots = await axios.get(`${baseUrl}/robots.txt`, {
+      timeout: 2500,
+      proxy: false,
+      validateStatus: () => true,
+    });
+    if (robots.status === 200 && typeof robots.data === 'string' && robots.data.includes('/admin-legacy')) {
+      exposedFindings.push('/robots.txt discloses legacy paths (/admin-legacy/, /debug-info)');
+    }
+  } catch {
+    // Non-fatal
+  }
+
+  try {
+    const dbg = await axios.get(`${baseUrl}/debug-info`, {
+      timeout: 2500,
+      proxy: false,
+      validateStatus: () => true,
+    });
+    if (dbg.status === 200 && dbg.data?.referencedSampleCve) {
+      exposedFindings.push(
+        `/debug-info leaks version '${dbg.data.simulatedServerVersion}' referencing ${dbg.data.referencedSampleCve}`
+      );
+    }
+  } catch {
+    // Non-fatal
+  }
+  return exposedFindings;
+};
+
+const seedModeBDemoSignals = async ({ targetId, isVulnerableProfile }) => {
+  if (!isVulnerableProfile) {
+    try {
+      await analyzeAndStoreFlows({
+        flows: [
+          {
+            srcIp: '10.0.1.15',
+            dstIp: targetId,
+            dstPort: 6001,
+            protocol: 'HTTPS',
+            connectionCount: 5,
+            bytesSent: 1420,
+            bytesReceived: 11800,
+            uniqueDestinations: 1,
+            failedConnections: 0,
+            connectionDuration: 0.9,
+            requestFrequency: 2.8,
+          },
+        ],
+        datasetSource: 'mode-b-hardened-demo',
+        isSimulated: true,
+        save: true,
+      });
+    } catch {
+      // Fallback if Python AI service is offline
+      await NetworkEvent.create({
+        srcIp: '10.0.1.15',
+        dstIp: targetId,
+        dstPort: 6001,
+        protocol: 'HTTPS',
+        connectionCount: 5,
+        bytesSent: 1420,
+        bytesReceived: 11800,
+        isAnomaly: false,
+        anomalyScore: 0.05,
+        predictedLabel: 'Benign',
+        classificationConfidence: 0.98,
+        datasetSource: 'mode-b-hardened-demo',
+        isSimulated: true,
+      });
+    }
+    return;
+  }
+
+  // Vulnerable Mode B profile: link simulated CVE advisory + malicious IOC + ML attack flow + correlation
+  const vulnThreat = await Threat.findOneAndUpdate(
+    { source: 'mode-b-website-demo', externalId: 'CVE-2021-41773' },
+    {
+      $set: {
+        title: `Apache 2.4.49 Outdated Banner & Misconfiguration Exposure (${targetId})`,
+        description:
+          'Simulated Mode B academic vulnerability scenario: missing security headers (0/5), verbose server banners, and legacy CVE-2021-41773 signature.',
+        category: 'vulnerability',
+        severity: 'critical',
+        source: 'mode-b-website-demo',
+        externalId: 'CVE-2021-41773',
+        tags: [targetId, 'CVE-2021-41773', 'T1190', 'T1041'],
+        lastSeen: new Date(),
+      },
+      $setOnInsert: { firstSeen: new Date() },
+    },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+  ).lean();
+
+  await Indicator.findOneAndUpdate(
+    { normalizedValue: targetId.toLowerCase(), type: 'domain' },
+    {
+      $set: {
+        value: targetId,
+        normalizedValue: targetId.toLowerCase(),
+        type: 'domain',
+        severity: 'critical',
+        confidence: 92,
+        isMalicious: true,
+        lastSeen: new Date(),
+      },
+      $addToSet: {
+        sources: { $each: ['mode-b-website-demo', 'mode-b-telemetry'] },
+        relatedThreats: vulnThreat._id,
+      },
+      $setOnInsert: { firstSeen: new Date() },
+    },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+  );
+
+  try {
+    await analyzeAndStoreFlows({
+      flows: [
+        {
+          srcIp: '198.51.100.205',
+          dstIp: targetId,
+          dstPort: 6002,
+          protocol: 'HTTP',
+          connectionCount: 195,
+          bytesSent: 860000,
+          bytesReceived: 950,
+          uniqueDestinations: 1,
+          failedConnections: 110,
+          connectionDuration: 58.2,
+          requestFrequency: 112.0,
+        },
+      ],
+      datasetSource: 'mode-b-vulnerable-demo',
+      isSimulated: true,
+      save: true,
+    });
+  } catch {
+    await NetworkEvent.create({
+      srcIp: '198.51.100.205',
+      dstIp: targetId,
+      dstPort: 6002,
+      protocol: 'HTTP',
+      connectionCount: 195,
+      bytesSent: 860000,
+      bytesReceived: 950,
+      failedConnections: 110,
+      isAnomaly: true,
+      anomalyScore: 0.91,
+      predictedLabel: 'DataExfiltration',
+      classificationConfidence: 0.96,
+      datasetSource: 'mode-b-vulnerable-demo',
+      isSimulated: true,
+    });
+  }
+
+  await runThreatCorrelation({ windowHours: 24 });
+};
+
 /**
  * Runs passive intelligence inspection for Mode A (external website) or controlled Mode B analysis.
  */
@@ -235,37 +456,69 @@ export const analyzeWebsiteTarget = async ({
   target,
   mode = 'A',
   runFusion = true,
+  includeDemoTelemetry = false,
   userId = null,
 }) => {
   const cleanMode = mode === 'B' ? 'B' : 'A';
-  const { target: cleanHost, isIp } = normalizeTargetDomain(target);
+  const parsed = normalizeTargetDomain(target, { allowLocal: cleanMode === 'B' });
+  const targetId = parsed.target;
+  const host = parsed.host || parsed.target;
+  const port = parsed.port || null;
+  const scheme = parsed.scheme || 'https';
+  const isLocal = Boolean(parsed.isLocal);
 
   if (cleanMode === 'A') {
-    if (cleanHost === 'localhost' || cleanHost.endsWith('.local')) {
+    if (host === 'localhost' || host.endsWith('.local')) {
       throw new AppError(400, 'Mode A only permits public domains. Use Mode B for local demo targets.');
     }
-    if (isIp && isPrivateOrReservedIpv4(cleanHost)) {
+    if (parsed.isIp && isPrivateOrReservedIpv4(host)) {
       throw new AppError(400, 'Mode A blocks private/loopback IP addresses to prevent SSRF.');
     }
   }
 
-  const dnsInfo = await inspectDnsPassive(cleanHost, isIp);
+  const dnsInfo = await inspectDnsPassive(host, parsed.isIp, isLocal);
 
   if (cleanMode === 'A' && dnsInfo.a.some((ip) => isPrivateOrReservedIpv4(ip))) {
     throw new AppError(400, 'Target resolves to a private/loopback IP address and is blocked in Mode A.');
   }
 
-  const [tlsInfo, httpHeaders, rdapInfo] = await Promise.all([
-    inspectTlsCertificate(cleanHost),
-    inspectHttpSecurityHeaders(cleanHost),
-    inspectRdapPassive(cleanHost, isIp),
+  const probeUrl = port ? `${scheme}://${host}:${port}` : `${scheme}://${host}`;
+  const [tlsInfo, httpHeaders, rdapInfo, modeBArtifacts] = await Promise.all([
+    inspectTlsCertificate(host, port || 443, scheme),
+    inspectHttpSecurityHeaders(probeUrl),
+    inspectRdapPassive(host, parsed.isIp, isLocal),
+    cleanMode === 'B' && isLocal ? inspectModeBExposedArtifacts(probeUrl) : Promise.resolve([]),
   ]);
 
-  // Upsert target domain + public resolved IPs as Indicators (non-malicious unless existing feed flagged them)
+  // Compute defensive hygiene posture (0–100)
+  let postureScore = 0;
+  if (isLocal && scheme === 'http') {
+    const headerPts = httpHeaders.passedCount || 0;
+    const noLeakPt = httpHeaders.leakyBannerDetected ? 0 : 1;
+    postureScore = Math.round(((headerPts + noLeakPt) / 6) * 100);
+  } else {
+    let posturePoints = 0;
+    const postureMax = 8;
+    if (tlsInfo.available && !tlsInfo.expired) posturePoints += 2;
+    if (tlsInfo.authorized) posturePoints += 1;
+    if (dnsInfo.spfPresent) posturePoints += 1;
+    if (dnsInfo.dmarcPresent) posturePoints += 1;
+    posturePoints += Math.min(3, Math.round(((httpHeaders.passedCount || 0) / 5) * 3));
+    postureScore = Math.round((posturePoints / postureMax) * 100);
+  }
+
+  const isVulnerableProfile =
+    httpHeaders.passedCount === 0 || httpHeaders.leakyBannerDetected || modeBArtifacts.length > 0;
+
+  if (cleanMode === 'B' && includeDemoTelemetry) {
+    await seedModeBDemoSignals({ targetId, isVulnerableProfile });
+  }
+
+  // Upsert target domain + public IPs as Indicators (skip setting low if malicious already flagged)
   const observedIndicators = [];
   const candidates = [
-    { value: cleanHost, type: isIp ? 'ipv4' : 'domain' },
-    ...dnsInfo.a.slice(0, 3).map((ip) => ({ value: ip, type: 'ipv4' })),
+    { value: targetId, type: parsed.isIp && !port ? 'ipv4' : 'domain' },
+    ...(!isLocal ? dnsInfo.a.slice(0, 3).map((ip) => ({ value: ip, type: 'ipv4' })) : []),
   ];
 
   for (const item of candidates) {
@@ -289,42 +542,37 @@ export const analyzeWebsiteTarget = async ({
     observedIndicators.push(doc);
   }
 
-  // Check matches against existing stored Threats, Indicators & NetworkEvents
-  const hostAndIpValues = [cleanHost, ...dnsInfo.a].map((v) => v.toLowerCase());
+  const lookupTargets = [
+    targetId.toLowerCase(),
+    ...(!isLocal ? [host.toLowerCase(), ...dnsInfo.a.map((v) => v.toLowerCase())] : []),
+  ];
+
   const [matchedFeedIndicators, matchedThreats, matchedFlows] = await Promise.all([
-    Indicator.find({ normalizedValue: { $in: hostAndIpValues }, isMalicious: true }).limit(10).lean(),
+    Indicator.find({ normalizedValue: { $in: lookupTargets }, isMalicious: true }).limit(10).lean(),
     Threat.find({
       $or: [
-        { title: new RegExp(cleanHost.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') },
-        { tags: { $in: hostAndIpValues } },
+        { title: new RegExp(targetId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') },
+        { tags: { $in: lookupTargets } },
       ],
     })
       .limit(10)
       .lean(),
     NetworkEvent.find({
-      $or: [{ srcIp: { $in: hostAndIpValues } }, { dstIp: { $in: hostAndIpValues } }],
+      $or: [{ srcIp: { $in: lookupTargets } }, { dstIp: { $in: lookupTargets } }],
     })
       .limit(10)
       .lean(),
   ]);
 
-  // Compute passive security posture score (0–100, higher = better defensive hygiene)
-  let posturePoints = 0;
-  const postureMax = 8;
-  if (tlsInfo.available && !tlsInfo.expired) posturePoints += 2;
-  if (tlsInfo.authorized) posturePoints += 1;
-  if (dnsInfo.spfPresent) posturePoints += 1;
-  if (dnsInfo.dmarcPresent) posturePoints += 1;
-  posturePoints += Math.min(3, Math.round(((httpHeaders.passedCount || 0) / 5) * 3));
-  const postureScore = Math.round((posturePoints / postureMax) * 100);
-
-  const summaryText = `Mode ${cleanMode} passive check for ${cleanHost}: resolved ${dnsInfo.a.length} A record(s), TLS ${
-    tlsInfo.available ? (tlsInfo.expired ? 'EXPIRED' : 'valid') : 'unavailable'
-  }, HTTP headers ${httpHeaders.passedCount}/${httpHeaders.totalChecks}, malicious IOC hits: ${matchedFeedIndicators.length}.`;
+  const summaryText = `Mode ${cleanMode} check for ${targetId}: posture ${postureScore}%, HTTP headers ${
+    httpHeaders.passedCount
+  }/${httpHeaders.totalChecks}${httpHeaders.leakyBannerDetected ? ', leaky server banner exposed' : ''}, malicious IOC hits: ${
+    matchedFeedIndicators.length
+  }.`;
 
   const intelEvent = await IntelligenceEvent.create({
     mode: cleanMode,
-    target: cleanHost,
+    target: targetId,
     source: cleanMode === 'B' ? 'website-demo-inspector' : 'website-passive-inspector',
     status: 'completed',
     rawSummary: summaryText,
@@ -335,6 +583,7 @@ export const analyzeWebsiteTarget = async ({
       tlsInfo,
       httpHeaders,
       rdapInfo,
+      modeBArtifacts,
       maliciousHits: matchedFeedIndicators.length,
       threatHits: matchedThreats.length,
     },
@@ -345,7 +594,7 @@ export const analyzeWebsiteTarget = async ({
   let fusionResult = null;
   if (runFusion) {
     fusionResult = await fuseTargetRisk({
-      target: cleanHost,
+      target: targetId,
       mode: cleanMode,
       autoAlert: true,
       userId,
@@ -353,13 +602,14 @@ export const analyzeWebsiteTarget = async ({
   }
 
   return {
-    target: cleanHost,
+    target: targetId,
     mode: cleanMode,
     postureScore,
     dnsInfo,
     tlsInfo,
     httpHeaders,
     rdapInfo,
+    modeBArtifacts,
     feedMatches: {
       maliciousIndicators: matchedFeedIndicators,
       relatedThreats: matchedThreats,

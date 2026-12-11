@@ -1,0 +1,10 @@
+{
+  "name": "trinetra-demo-targets",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Authorized Mode B hardened (6001) and deliberately misconfigured (6002) demo websites for TRINETRA teacher demonstration",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

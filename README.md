@@ -149,6 +149,9 @@ TRINETRA/
 │           ├── AppError.js
 │           ├── apiResponse.js
 │           └── jwt.js
+├── demo-targets/
+│   ├── package.json
+│   └── server.mjs
 └── frontend/
     ├── .env.example
     ├── .gitignore
@@ -395,3 +398,17 @@ npm run build
 2. **AI Microservice (`ai-service/Dockerfile`):** Deploy to Render, Railway, or Google Cloud Run using `ai-service/Dockerfile`. Set `ALLOWED_ORIGINS` to your deployed backend/frontend URLs.
 3. **Node.js Backend (`backend/Dockerfile`):** Deploy using `backend/Dockerfile`. Set `MONGO_URI`, `JWT_SECRET`, `AI_SERVICE_URL` (pointing to your deployed FastAPI URL), and comma-separated `CLIENT_URL` (e.g. `https://trinetra.vercel.app,http://localhost:5173`).
 4. **React Frontend (`frontend/vercel.json`):** Import `frontend/` into Vercel (`npm run build`, output `dist`). Set `VITE_API_BASE_URL` to your deployed backend URL. `vercel.json` includes SPA rewrite rules for React Router deep links.
+
+---
+
+## Teacher Demonstration Guide (Mode B Contrast Targets)
+
+Start both authorized demo websites from a 4th terminal alongside the 3 TRINETRA servers:
+```powershell
+cd demo-targets
+npm start
+```
+- **Low-Vulnerability Hardened Site:** `http://localhost:6001` (*NovaTrust Secure Portal* — `5/5` defensive HTTP headers, suppressed server banners, clean baseline traffic)
+- **High-Vulnerability Exposed Site:** `http://localhost:6002` (*LegacyShop Vulnerable Portal* — `0/5` security headers, leaked `Apache/2.4.49` / `PHP/7.4.3-Legacy` banners, simulated `/robots.txt` & `/debug-info` CVE exposures, simulated ML attack telemetry)
+
+Open **Website Intelligence** (`http://localhost:5173/website-intelligence`), switch to **Mode B**, enable **Include Mode B Traffic & CVE Telemetry Demo**, and compare `http://localhost:6001` (`LOW` Risk) vs `http://localhost:6002` (`CRITICAL` Risk + Auto-Alert + Threat Graph + PDF Report + SHA-256 Audit Seal).

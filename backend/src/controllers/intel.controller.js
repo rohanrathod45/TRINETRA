@@ -34,11 +34,12 @@ export const triggerSourceSync = async (req, res, next) => {
 
 export const analyzeWebsite = async (req, res, next) => {
   try {
-    const { target, mode, runFusion } = req.body || {};
+    const { target, mode, runFusion, includeDemoTelemetry } = req.body || {};
     const result = await analyzeWebsiteTarget({
       target,
       mode,
       runFusion: runFusion !== false,
+      includeDemoTelemetry: Boolean(includeDemoTelemetry),
       userId: req.user?._id || req.user?.id || null,
     });
 
